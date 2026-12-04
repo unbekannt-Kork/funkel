@@ -7,7 +7,8 @@ type Zustand =
   | { phase: "erkennt"; feld: boolean }
   | { phase: "fertig"; feld: boolean; modi: string[]; aktiv: number }
   | { phase: "aus" }
-  | { phase: "fehler"; feld: boolean; text: string };
+  | { phase: "fehler"; feld: boolean; text: string }
+  | { phase: "stumm"; an: boolean };
 
 // Stufen des Rands: sichtbare Breite und Weichzeichner in Pixeln
 // Aufnahme: kurz breit, dann schmal im Hintergrund
@@ -28,6 +29,7 @@ const kante = document.getElementById("kante")!;
 const feld = document.getElementById("feld")!;
 const uhr = document.getElementById("uhr")!;
 const satz = document.getElementById("satz")!;
+const titel = document.getElementById("titel")!;
 const wahl = document.getElementById("wahl")!;
 
 const baender: Record<Stufe, HTMLDivElement> = {} as never;
@@ -148,6 +150,7 @@ function feldSetzen(...klassen: string[]) {
 
 function hoert(mitFeld: boolean) {
   alleAbbrechen();
+  stumm(false);
   kante.className = "";
   rand.className = mitRand ? "an" : "";
   zeigeStufe("breit");
@@ -161,6 +164,12 @@ function hoert(mitFeld: boolean) {
   } else {
     feldSetzen("aus-hier");
   }
+}
+
+/** Vom Mikrofon kommt nur Stille: sofort sichtbar, nicht erst nach dem Stopp (04.12.2026). */
+function stumm(an: boolean) {
+  titel.textContent = an ? "Kein Ton" : "Hört zu";
+  feld.classList.toggle("stumm", an);
 }
 
 function erkennt(mitFeld: boolean) {
@@ -228,7 +237,7 @@ bauen();
 window.addEventListener("resize", bauen);
 
 // Vorschau ohne Tauri, zum Prüfen in einem unsichtbaren Fenster:
-// overlay.html#vorschau=hoert | erkennt | fertig | wahl-1
+// overlay.html#vorschau=hoert | stumm | erkennt | fertig | wahl-1
 const vorschau = location.hash.match(/^#vorschau=(\w+)(?:-([\d.]+))?/);
 if (vorschau) {
   document.body.style.background = "#1c1c22"; // nur zum Ansehen
@@ -241,6 +250,10 @@ if (vorschau) {
   if (zustand === "erkennt") {
     hoert(true);
     erkennt(true);
+  }
+  if (zustand === "stumm") {
+    hoert(true);
+    stumm(true);
   }
   if (zustand === "fertig") fertig(true);
   if (zustand === "wahl") {
@@ -260,5 +273,6 @@ if (!vorschau) getCurrentWebviewWindow().listen<Zustand>("zustand", ({ payload: 
     case "fertig": return fertig(z.feld, z.modi, z.aktiv);
     case "aus": return aus();
     case "fehler": return fehler(z.feld, z.text);
+    case "stumm": return stumm(z.an);
   }
 });
