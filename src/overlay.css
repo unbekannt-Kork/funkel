@@ -162,6 +162,8 @@ html, body {
   transition: opacity 0.3s var(--kurve);
 }
 #titel { font-weight: 600; }
+/* Kein Ton vom Mikrofon: Bernstein auf dem dunklen Feld, Kontrast 10,6:1 */
+#feld.stumm #titel { color: #ffb340; }
 #uhr { font-variant-numeric: tabular-nums; font-weight: 500; color: rgb(255 255 255 / 0.85); }
 #feld.hoert #titel, #feld.hoert #uhr { animation: gleiten 0.32s var(--kurve) backwards; }
 #feld.hoert #titel { animation-delay: 0.12s; }

@@ -2,3 +2,4 @@
 - 13.11.2026: Funkel 0.3.2 — Rand und Kante rundum gleich, Ecken konzentrisch rund, Balken ohne Stillstand, Punkt geht in den Balken über
 - 14.11.2026: Funkel 0.3.3 — Fertig und Ton sofort (kein Schätzbalken), Whisper ohne Temperatur-Rückfall, automatisch = Deutsch oder Englisch, Einstellungen im Theo-Fundament; installiert auf Louis' Mac
 - 14.11.2026: Funkel 0.3.4 — Englisch nur bei klarer Erkennung (≥ 60 %), sonst bis zu drei Versuche, dann Deutsch; 0.3.3 hatte leise Luft am Anfang als Englisch gewertet; installiert
+- 04.12.2026: Funkel 0.3.6 — Stumm-Wächter: liefert das Mikrofon 2 s exakt null (AirPods am iPhone), steht im Feld sofort „Kein Ton“ und Funkel versucht alle 4 s das nächste Mikrofon bzw. öffnet dasselbe neu; Anlass: 17,5 min Aufnahme vom 04.12. 12:11 enthielt nur Nullen, nicht wiederherstellbar

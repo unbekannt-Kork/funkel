@@ -105,9 +105,16 @@ impl Ablauf {
     }
 
     fn pegel_melden(&self) {
+        let mut war_stumm = false;
         while *self.phase.lock().unwrap() == Phase::Hoert {
             if let Some((a, _)) = self.aufnahme.lock().unwrap().as_ref() {
                 overlay::pegel(&self.app, a.pegel());
+                // Sofort zeigen, wenn nichts ankommt, statt erst nach dem Stopp
+                let stumm = a.stumm();
+                if stumm != war_stumm {
+                    let _ = self.app.emit("zustand", json!({ "phase": "stumm", "an": stumm }));
+                    war_stumm = stumm;
+                }
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -170,7 +177,7 @@ impl Ablauf {
         let sekunden = ton.len() as f32 / aufnahme::RATE as f32;
         if aufnahme::lautheit(&ton) < STILLE {
             let _ = ablage::text_speichern(pfad, "");
-            return self.fehler("Nichts gehört — Mikrofon stumm oder falsch gewählt?");
+            return self.fehler("Nichts gehört. Mikrofon stumm, oder hängen die AirPods an einem anderen Gerät?");
         }
         if !self.erkenner.bereit() {
             if !modell::vorhanden() {
