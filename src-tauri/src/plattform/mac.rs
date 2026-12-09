@@ -18,6 +18,7 @@ const kCGHIDEventTap: u32 = 0;
 const kCGHeadInsertEventTap: u32 = 0;
 const kCGEventTapOptionDefault: u32 = 0;
 const kCGEventKeyDown: u32 = 10;
+const kCGEventFlagsChanged: u32 = 12;
 const kCGEventTapDisabledByTimeout: u32 = 0xFFFF_FFFE;
 const kCGEventTapDisabledByUserInput: u32 = 0xFFFF_FFFF;
 const kCGKeyboardEventAutorepeat: u32 = 8;
@@ -50,7 +51,6 @@ extern "C" {
     fn CGEventSourceCreate(state: i32) -> CGEventSourceRef;
     fn CGEventPost(tap: u32, event: CGEventRef);
     fn CGEventSourceSecondsSinceLastEventType(state: i32, typ: u32) -> f64;
-    fn CGEventSourceFlagsState(state: i32) -> u64;
     fn AXIsProcessTrusted() -> bool;
     fn AXIsProcessTrustedWithOptions(options: *const c_void) -> bool;
     static kAXTrustedCheckOptionPrompt: *const c_void;
@@ -120,6 +120,10 @@ static TAP: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 static RUECKRUF: AtomicUsize = AtomicUsize::new(0);
 /// Wann der Abgriff zuletzt einen Anschlag gesehen hat, in ms seit `uhr()`
 static GESEHEN_MS: AtomicU64 = AtomicU64::new(0);
+/// Welche Zusatztasten zuletzt wirklich gedrückt wurden (aus den Wechseln selbst
+/// mitgezählt). Der Systemzustand taugt nicht: er übernimmt das bloße Merkmal
+/// eines künstlichen Anschlags, als wäre die Taste gedrückt.
+static ZUSATZ_GEDRUECKT: AtomicU64 = AtomicU64::new(0);
 
 fn uhr() -> u64 {
     static START: OnceLock<Instant> = OnceLock::new();
@@ -134,6 +138,10 @@ extern "C" fn tap_rueckruf(_proxy: *mut c_void, typ: u32, event: CGEventRef, _us
             if !tap.is_null() {
                 CGEventTapEnable(tap, true);
             }
+            return event;
+        }
+        if typ == kCGEventFlagsChanged {
+            ZUSATZ_GEDRUECKT.store(CGEventGetFlags(event) & STOERER, Ordering::SeqCst);
             return event;
         }
         if typ == kCGEventKeyDown {
@@ -179,7 +187,7 @@ pub fn abgriff_starten(rueckruf: Rueckruf) -> bool {
                 kCGSessionEventTap,
                 kCGHeadInsertEventTap,
                 kCGEventTapOptionDefault,
-                1 << kCGEventKeyDown,
+                (1 << kCGEventKeyDown) | (1 << kCGEventFlagsChanged),
                 tap_rueckruf,
                 std::ptr::null_mut(),
             );
@@ -268,7 +276,7 @@ fn senden(code: u16, flags: u64) {
 unsafe fn ergaenzen(event: CGEventRef, code: u16) -> bool {
     let merkmale = CGEventGetFlags(event) & STOERER;
     let prozess = CGEventGetIntegerValueField(event, kCGEventSourceUnixProcessID);
-    let fehlt = zusatz::fehlende(merkmale, CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState), prozess);
+    let fehlt = zusatz::fehlende(merkmale, ZUSATZ_GEDRUECKT.load(Ordering::SeqCst), prozess);
     if fehlt.is_empty() {
         return false;
     }
