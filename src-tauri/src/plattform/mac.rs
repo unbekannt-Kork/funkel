@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use super::Rueckruf;
+use super::{zusatz, Rueckruf};
 
 type CGEventRef = *mut c_void;
 type CFMachPortRef = *mut c_void;
@@ -23,6 +23,7 @@ const kCGEventTapDisabledByUserInput: u32 = 0xFFFF_FFFF;
 const kCGKeyboardEventAutorepeat: u32 = 8;
 const kCGKeyboardEventKeycode: u32 = 9;
 const kCGEventSourceUserData: u32 = 42;
+const kCGEventSourceUnixProcessID: u32 = 41;
 const kCGEventFlagMaskShift: u64 = 0x0002_0000;
 const kCGEventFlagMaskControl: u64 = 0x0004_0000;
 const kCGEventFlagMaskAlternate: u64 = 0x0008_0000;
@@ -49,6 +50,7 @@ extern "C" {
     fn CGEventSourceCreate(state: i32) -> CGEventSourceRef;
     fn CGEventPost(tap: u32, event: CGEventRef);
     fn CGEventSourceSecondsSinceLastEventType(state: i32, typ: u32) -> f64;
+    fn CGEventSourceFlagsState(state: i32) -> u64;
     fn AXIsProcessTrusted() -> bool;
     fn AXIsProcessTrustedWithOptions(options: *const c_void) -> bool;
     static kAXTrustedCheckOptionPrompt: *const c_void;
@@ -148,7 +150,7 @@ extern "C" fn tap_rueckruf(_proxy: *mut c_void, typ: u32, event: CGEventRef, _us
             return event;
         }
         let f: Rueckruf = std::mem::transmute(f);
-        if f(code, zusatz, gehalten) {
+        if f(code, zusatz, gehalten) || ergaenzen(event, code as u16) {
             std::ptr::null_mut() // verschluckt
         } else {
             event
@@ -254,6 +256,52 @@ fn senden(code: u16, flags: u64) {
             CGEventPost(kCGHIDEventTap, e);
             CFRelease(e);
             std::thread::sleep(std::time::Duration::from_millis(4));
+        }
+        if !quelle.is_null() {
+            CFRelease(quelle);
+        }
+    }
+}
+
+/// Künstlicher Anschlag mit Cmd/Ctrl/Option als bloßem Merkmal (Logi Options+)?
+/// Dann verschlucken und vollständig neu schicken, siehe `zusatz`.
+unsafe fn ergaenzen(event: CGEventRef, code: u16) -> bool {
+    let merkmale = CGEventGetFlags(event) & STOERER;
+    let prozess = CGEventGetIntegerValueField(event, kCGEventSourceUnixProcessID);
+    let fehlt = zusatz::fehlende(merkmale, CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState), prozess);
+    if fehlt.is_empty() {
+        return false;
+    }
+    std::thread::spawn(move || kombination_senden(&fehlt, code, merkmale));
+    true
+}
+
+/// Zusatztasten drücken, Taste drücken und loslassen, Zusatztasten loslassen
+fn kombination_senden(zusatztasten: &[(u64, u16)], code: u16, merkmale: u64) {
+    let fremd = merkmale & !zusatztasten.iter().fold(0, |a, (m, _)| a | m);
+    let mut gedrueckt = fremd;
+    unsafe {
+        let quelle = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+        let schicken = |taste: u16, unten: bool, flags: u64| {
+            let e = CGEventCreateKeyboardEvent(quelle, taste, unten);
+            if e.is_null() {
+                return;
+            }
+            CGEventSetIntegerValueField(e, kCGEventSourceUserData, EIGEN);
+            CGEventSetFlags(e, flags);
+            CGEventPost(kCGHIDEventTap, e);
+            CFRelease(e);
+            std::thread::sleep(std::time::Duration::from_millis(4));
+        };
+        for &(m, taste) in zusatztasten {
+            gedrueckt |= m;
+            schicken(taste, true, gedrueckt);
+        }
+        schicken(code, true, gedrueckt);
+        schicken(code, false, gedrueckt);
+        for &(m, taste) in zusatztasten.iter().rev() {
+            gedrueckt &= !m;
+            schicken(taste, false, gedrueckt);
         }
         if !quelle.is_null() {
             CFRelease(quelle);
