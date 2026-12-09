@@ -86,8 +86,8 @@ impl Erkenner {
         let mut text = String::new();
         let mut abschnitte = Vec::new();
         let anzahl = zustand.full_n_segments().map_err(|e| e.to_string())?;
-        for i in 0..anzahl {
-            let stueck = zustand.full_get_segment_text(i).map_err(|e| e.to_string())?;
+        let bytes = (0..anzahl).map(|i| zustand.full_get_segment_bytes(i).map_err(|e| e.to_string())).collect::<Result<Vec<_>, _>>()?;
+        for (i, stueck) in (0..anzahl).zip(texte_aus_bytes(bytes)) {
             // Zeiten in Hundertstelsekunden
             let von = zustand.full_get_segment_t0(i).unwrap_or(0) as f32 / 100.0;
             let bis = zustand.full_get_segment_t1(i).unwrap_or(0) as f32 / 100.0;
@@ -109,6 +109,33 @@ impl Erkenner {
         let p = |kuerzel: &str| whisper_rs::get_lang_id(kuerzel).and_then(|id| wahrscheinlich.get(id as usize).copied());
         haupt_sprache(p("de")?, p("en")?).map(str::to_string)
     }
+}
+
+/// Texte der Abschnitte aus den Bytes von Whisper. Whisper trennt manchmal mitten
+/// in einem Umlaut: das erste Byte am Ende eines Abschnitts, der Rest am Anfang des
+/// nächsten. Als Fehler abgebrochen hing Funkel am 09.12.2026 13 Minuten an einem
+/// Stück („Invalid UTF-8 … Index: 24“). Unvollständiges Ende wandert in den nächsten
+/// Abschnitt; was dann noch kaputt ist, wird ersetzt statt abzubrechen.
+pub fn texte_aus_bytes(abschnitte: Vec<Vec<u8>>) -> Vec<String> {
+    let mut uebertrag: Vec<u8> = Vec::new();
+    let anzahl = abschnitte.len();
+    abschnitte
+        .into_iter()
+        .enumerate()
+        .map(|(i, teil)| {
+            let mut bytes = std::mem::take(&mut uebertrag);
+            bytes.extend(teil);
+            if i + 1 < anzahl {
+                // Unvollständiges Zeichen am Ende (error_len = None) in den nächsten Abschnitt
+                if let Err(e) = std::str::from_utf8(&bytes) {
+                    if e.error_len().is_none() {
+                        uebertrag = bytes.split_off(e.valid_up_to());
+                    }
+                }
+            }
+            String::from_utf8_lossy(&bytes).into_owned()
+        })
+        .collect()
 }
 
 /// „Automatisch“ heißt Deutsch oder Englisch. Frei über alle Sprachen hielt Whisper
@@ -377,6 +404,24 @@ mod tests {
 mod mit_modell {
     use super::*;
 
+    #[test]
+    fn umlaut_ueber_die_abschnittsgrenze() {
+        // „ü“ = C3 BC, „ß“ = C3 9F
+        let teile = vec![b"Gr\xC3".to_vec(), b"\xBC\xC3\x9Fe".to_vec()];
+        assert_eq!(texte_aus_bytes(teile), vec!["Gr".to_string(), "üße".to_string()]);
+    }
+
+    #[test]
+    fn kaputtes_byte_bricht_nicht_ab() {
+        let teile = vec![b"ab\xFFcd".to_vec(), b"ok".to_vec()];
+        assert_eq!(texte_aus_bytes(teile), vec!["ab\u{FFFD}cd".to_string(), "ok".to_string()]);
+    }
+
+    #[test]
+    fn halbes_zeichen_ganz_am_ende_wird_ersetzt() {
+        assert_eq!(texte_aus_bytes(vec![b"Ende\xC3".to_vec()]), vec!["Ende\u{FFFD}".to_string()]);
+    }
+
     fn wav_lesen(pfad: &str) -> Vec<f32> {
         let roh = std::fs::read(pfad).expect("Testton fehlt");
         let daten = roh.windows(4).position(|w| w == b"data").expect("kein data-Block") + 8;
@@ -468,3 +513,4 @@ mod mit_modell {
         assert!(klein.contains("freitag") && klein.contains("montag"), "{protokoll}");
     }
 }
+

@@ -32,6 +32,23 @@ pub struct Vorab {
 const SPRACHE_AB_S: usize = 3;
 const SPRACHE_VERSUCHE: usize = 3;
 
+/// Erkannte Sprache übernehmen? Englisch erst ab dem zweiten Versuch (6 s): am
+/// 09.12.2026 begann ein deutsches Diktat mitten im Satz, nach 3 s hieß es Englisch,
+/// nach 6 und 9 s Deutsch — das ganze Diktat kam als Englisch. Deutsch gilt sofort;
+/// bleibt es unsicher, gilt nach dem letzten Versuch Deutsch.
+pub fn sprache_uebernehmen(erkannt: Option<&str>, versuch: usize) -> Option<String> {
+    match erkannt {
+        Some("en") if versuch < 2 => None,
+        Some(s) => Some(s.to_string()),
+        None if versuch >= SPRACHE_VERSUCHE => Some("de".into()),
+        None => None,
+    }
+}
+
+/// So oft darf dasselbe Stück scheitern, dann hört der Mitlauf auf; nach dem
+/// Stopp wird der Rest am Stück erkannt.
+pub const FEHLER_HOECHSTENS: usize = 2;
+
 pub struct Mitlauf {
     stopp: Arc<AtomicBool>,
     faden: JoinHandle<Vorab>,
@@ -69,6 +86,7 @@ impl Mitlauf {
         let faden = std::thread::spawn(move || {
             let mut vorab = Vorab::default();
             let mut versuche = 0;
+            let mut fehler_in_folge = 0;
             let noetig = (STUECK_S + SUCHFENSTER_S) * RATE as usize;
             while !halt.load(Ordering::SeqCst) {
                 std::thread::sleep(TAKT);
@@ -79,10 +97,7 @@ impl Mitlauf {
                     let bisher = lesen_ab(&pfad, 0);
                     if bisher.len() >= SPRACHE_AB_S * (versuche + 1) * RATE as usize {
                         versuche += 1;
-                        vorab.sprache = erkenner.sprache_erkennen(&bisher);
-                        if vorab.sprache.is_none() && versuche == SPRACHE_VERSUCHE {
-                            vorab.sprache = Some("de".into());
-                        }
+                        vorab.sprache = sprache_uebernehmen(erkenner.sprache_erkennen(&bisher).as_deref(), versuche);
                     }
                 }
                 let sprache = vorab.sprache.as_deref().unwrap_or(&sprache);
@@ -96,9 +111,18 @@ impl Mitlauf {
                     Ok((_, abschnitte)) => {
                         vorab.abschnitte.extend(abschnitte.into_iter().map(|a| Abschnitt { von: a.von + versatz, bis: a.bis + versatz, text: a.text }));
                         vorab.fertig_bis += schnitt;
+                        fehler_in_folge = 0;
                     }
-                    // Ein Fehler hier kostet nur Zeit: nach dem Stopp wird der Rest ab `fertig_bis` erkannt
-                    Err(e) => crate::einstellungen::protokoll(&format!("Mitlauf: {e}")),
+                    // Ein Fehler hier kostet nur Zeit: nach dem Stopp wird der Rest ab `fertig_bis` erkannt.
+                    // Scheitert dasselbe Stück wieder, aufhören statt es die ganze Aufnahme lang zu versuchen.
+                    Err(e) => {
+                        crate::einstellungen::protokoll(&format!("Mitlauf: {e}"));
+                        fehler_in_folge += 1;
+                        if fehler_in_folge >= FEHLER_HOECHSTENS {
+                            crate::einstellungen::protokoll("Mitlauf beendet, der Rest wird nach dem Stopp erkannt");
+                            break;
+                        }
+                    }
                 }
             }
             vorab
@@ -116,6 +140,20 @@ impl Mitlauf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn englisch_erst_beim_zweiten_blick() {
+        assert_eq!(sprache_uebernehmen(Some("en"), 1), None);
+        assert_eq!(sprache_uebernehmen(Some("en"), 2).as_deref(), Some("en"));
+        assert_eq!(sprache_uebernehmen(Some("de"), 1).as_deref(), Some("de"));
+    }
+
+    #[test]
+    fn unsicher_bis_zum_schluss_heisst_deutsch() {
+        assert_eq!(sprache_uebernehmen(None, 1), None);
+        assert_eq!(sprache_uebernehmen(None, SPRACHE_VERSUCHE).as_deref(), Some("de"));
+        assert_eq!(sprache_uebernehmen(Some("en"), SPRACHE_VERSUCHE).as_deref(), Some("en"));
+    }
 
     #[test]
     fn schnitt_liegt_in_der_pause() {
