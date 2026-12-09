@@ -30,9 +30,40 @@ pub fn fehlende(merkmale: u64, gedrueckt: u64, prozess: i64) -> Vec<(u64, u16)> 
     TASTEN.iter().copied().filter(|(m, _)| merkmale & m != 0 && gedrueckt & m == 0).collect()
 }
 
+/// Maustasten ohne Zusatz: Logi Options+ schickt Cmd+C/V/A manchmal als
+/// nackten Buchstaben über ein künstliches Tastaturgerät, Cmd fehlt dann ganz
+/// (09.12.2026, 11 von 11 Fehlversuchen). Eine F-Taste ohne Zusatz kann nichts
+/// verlieren: die Maus schickt F17/F18/F19, Funkel macht Cmd+C/V/A daraus.
+/// Rückgabe: Buchstabentaste, die mit Cmd geschickt wird.
+pub fn ersatz(code: u16, merkmale: u64) -> Option<u16> {
+    if merkmale & (SHIFT | CONTROL | OPTION | COMMAND) != 0 {
+        return None;
+    }
+    match code {
+        64 => Some(8), // F17 → C
+        79 => Some(9), // F18 → V
+        80 => Some(0), // F19 → A
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn f17_f18_f19_werden_kopieren_einfuegen_alles() {
+        assert_eq!(ersatz(64, 0), Some(8), "F17 = Cmd+C");
+        assert_eq!(ersatz(79, 0), Some(9), "F18 = Cmd+V");
+        assert_eq!(ersatz(80, 0), Some(0), "F19 = Cmd+A");
+    }
+
+    #[test]
+    fn andere_tasten_und_mit_zusatz_bleiben() {
+        assert_eq!(ersatz(8, 0), None);
+        assert_eq!(ersatz(105, 0), None, "F13 bleibt");
+        assert_eq!(ersatz(64, SHIFT), None, "Shift+F17 bleibt");
+    }
 
     const LOGI: i64 = 69408;
 

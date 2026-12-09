@@ -275,6 +275,10 @@ fn senden(code: u16, flags: u64) {
 /// Dann verschlucken und vollständig neu schicken, siehe `zusatz`.
 unsafe fn ergaenzen(event: CGEventRef, code: u16) -> bool {
     let merkmale = CGEventGetFlags(event) & STOERER;
+    if let Some(buchstabe) = zusatz::ersatz(code, merkmale) {
+        std::thread::spawn(move || kombination_senden(&[(zusatz::COMMAND, 55)], buchstabe, zusatz::COMMAND));
+        return true;
+    }
     let prozess = CGEventGetIntegerValueField(event, kCGEventSourceUnixProcessID);
     let fehlt = zusatz::fehlende(merkmale, ZUSATZ_GEDRUECKT.load(Ordering::SeqCst), prozess);
     if fehlt.is_empty() {

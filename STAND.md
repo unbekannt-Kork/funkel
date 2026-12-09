@@ -4,3 +4,4 @@
 - 14.11.2026: Funkel 0.3.4 — Englisch nur bei klarer Erkennung (≥ 60 %), sonst bis zu drei Versuche, dann Deutsch; 0.3.3 hatte leise Luft am Anfang als Englisch gewertet; installiert
 - 04.12.2026: Funkel 0.3.6 — Stumm-Wächter: liefert das Mikrofon 2 s exakt null (AirPods am iPhone), steht im Feld sofort „Kein Ton“ und Funkel versucht alle 4 s das nächste Mikrofon bzw. öffnet dasselbe neu; Anlass: 17,5 min Aufnahme vom 04.12. 12:11 enthielt nur Nullen, nicht wiederherstellbar
 - 09.12.2026: Funkel 0.3.7 — künstliche Anschläge mit Cmd/Ctrl/Option als bloßem Merkmal (Logi Options+: Cmd+V tippte nur v) werden als Zusatztaste↓ Taste Zusatztaste↑ neu geschickt; installiert auf Louis' Mac
+- 09.12.2026: Funkel 0.3.8 — F17/F18/F19 werden Cmd+C/Cmd+V/Cmd+A, weil Logi Options+ Mausbelegungen mit Cmd teils als nackten Buchstaben schickt; Logi-Belegung der Maus entsprechend umgestellt
