@@ -17,21 +17,32 @@ def stern(d, cx, cy, r, fill):
         pts.append((cx + r * x, cy + r * y))
     d.polygon(pts, fill=fill)
 
+def strich(d, b, x1, y1, x2, y2, w, fill):
+    d.line((x1 * b, y1 * b, x2 * b, y2 * b), fill=fill, width=int(w * b))
+    r = w * b / 2
+    for x, y in ((x1, y1), (x2, y2)):
+        d.ellipse((x * b - r, y * b - r, x * b + r, y * b + r), fill=fill)
+
+def zeichen(d, b, fill, dick=1.0, rand=0.0):
+    """Schallbalken, aus dem höchsten sprüht ein Funke (Zündschnur)."""
+    w = 0.07 * dick
+    for x, h in ((0.2, 0.14), (0.35, 0.26), (0.5, 0.42), (0.65, 0.26), (0.8, 0.14)):
+        strich(d, b, x, 0.70 - h / 2 + rand, x, 0.70 + h / 2 + rand, w, fill)
+    stern(d, b * 0.5, b * (0.255 + rand), b * 0.135 * dick, fill)
+
 def kachel(n):
     b = n * S
     im = Image.new("RGBA", (b, b), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, b - 1, b - 1), radius=int(b * 0.225), fill=LILA)
-    stern(d, b * 0.46, b * 0.54, b * 0.34, WEISS)
-    stern(d, b * 0.76, b * 0.25, b * 0.115, WEISS)
+    zeichen(d, b, WEISS)
     return im.resize((n, n), Image.LANCZOS)
 
 def schablone(n):
     b = n * S
     im = Image.new("RGBA", (b, b), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    stern(d, b * 0.44, b * 0.56, b * 0.42, (0, 0, 0, 255))
-    stern(d, b * 0.82, b * 0.2, b * 0.15, (0, 0, 0, 255))
+    zeichen(d, b, (0, 0, 0, 255), dick=1.25, rand=0.06)
     return im.resize((n, n), Image.LANCZOS)
 
 here = os.path.join(os.path.dirname(__file__), "..", "ressourcen")
