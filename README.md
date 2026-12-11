@@ -1,7 +1,7 @@
 # Funkel
 
 **Zweimal tippen, sprechen, einmal tippen, der Text ist da.** Diktieren in jedem
-Programm auf dem Mac, komplett offline. Ein kleines Menüleistenprogramm, kein Fenster,
+Programm auf dem Mac, komplett offline. Ein Menüleistenprogramm mit Fenster (Diktate, Einstellungen, Wörterbuch im CRM-Look),
 keine Internetverbindung außer dem einmaligen Laden des Sprachmodells.
 
 ## Bedienen

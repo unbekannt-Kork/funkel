@@ -6,3 +6,4 @@
 - 09.12.2026: Funkel 0.3.7 — künstliche Anschläge mit Cmd/Ctrl/Option als bloßem Merkmal (Logi Options+: Cmd+V tippte nur v) werden als Zusatztaste↓ Taste Zusatztaste↑ neu geschickt; installiert auf Louis' Mac
 - 09.12.2026: Funkel 0.3.8 — langes Diktat hing und kam englisch: halbe Umlaute von Whisper brechen nicht mehr ab, Mitlauf gibt nach 2 Fehlern auf, Englisch erst nach 6 s; mit der echten Aufnahme nachgestellt und geprüft
 - 11.12.2026: Funkel 1.0.0 — Neubau von null: kein Tauri, keine WebView, ein Rust-Programm mit Menüleiste und Anzeige in AppKit (3,2 MB statt 29,6 MB); Taste auch bei gesperrter Eingabe (IOHID); fest signiert, Freigaben bleiben; Modi, Sprecher, Windows entfallen (Stand 0.3.9 in `_archiv/`). Gebaut und getestet, Installation auf Louis' Mac offen
+- 11.12.2026: Funkel 1.0.0 — Fenster (Diktate, Einstellungen, Wörterbuch) im CRM-Look und neues Zeichen; gebaut, getestet (clippy, 48 Tests), Fenster per Bild geprüft; Installation offen

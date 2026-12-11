@@ -52,3 +52,4 @@
 | 11.12.2026 | Fest signiert mit Apple-Development-Zertifikat, Kennung `de.theostudio.funkel` (`scripts/bauen.sh`) | ad hoc signierte Fassungen verlieren bei jedem Update die Freigaben (Anforderung war nur der Hash der Datei) |
 | 11.12.2026 | Einstellungen und Aufnahmen bleiben an den alten Orten und im alten Format | Louis' Taste, Sprache und Aufnahmen gehen beim Wechsel nicht verloren |
 
+| 11.12.2026 | Eigenes Fenster in AppKit im CRM-Look (hell, Archivo, Linien, Markenlila #24205f); neues Zeichen: weißer Funke auf Markenlila (`scripts/logo.py`) | Louis: «komplett neue Funkel App … schick im CRM Design», «komplett neues Logo» |

@@ -9,7 +9,7 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, AnyThread, MainThreadOnly};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor, NSControlStateValueOn, NSFont,
+    NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSBackingStoreType, NSColor, NSControlStateValueOn, NSFont,
     NSImage, NSMenu, NSMenuDelegate, NSMenuItem, NSPanel, NSScreen, NSStatusBar, NSStatusItem, NSTextAlignment,
     NSTextField, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
@@ -43,6 +43,9 @@ pub enum Aktion {
     Modell,
     Wiederherstellen,
     Beenden,
+    Fenster,
+    Umschalten,
+    Aufbewahren(u32),
 }
 
 const SPRACHEN: [(&str, &str); 3] = [("auto", "Automatisch (Deutsch, Englisch)"), ("de", "Deutsch"), ("en", "Englisch")];
@@ -61,6 +64,8 @@ impl Aktion {
             Aktion::Modell => 8,
             Aktion::Wiederherstellen => 9,
             Aktion::Beenden => 10,
+            Aktion::Fenster => 11,
+            Aktion::Umschalten | Aktion::Aufbewahren(_) => 0,
         }
     }
 
@@ -77,6 +82,7 @@ impl Aktion {
             8 => Aktion::Modell,
             9 => Aktion::Wiederherstellen,
             10 => Aktion::Beenden,
+            11 => Aktion::Fenster,
             _ => return None,
         })
     }
@@ -101,6 +107,13 @@ struct Anschluss {
 
 static ANSCHLUSS: OnceLock<Anschluss> = OnceLock::new();
 
+/// Löst eine Aktion aus, als hätte man sie im Menü gewählt.
+pub fn tue(a: Aktion) {
+    if let Some(an) = ANSCHLUSS.get() {
+        (an.aktion)(a);
+    }
+}
+
 pub fn anschliessen(
     stand: impl Fn() -> MenueStand + Send + Sync + 'static,
     aktion: impl Fn(Aktion) + Send + Sync + 'static,
@@ -123,6 +136,11 @@ define_class!(
     }
 
     impl Menue {
+        #[unsafe(method(symbolKlick:))]
+        fn symbol_klick(&self, _sender: &NSMenuItem) {
+            symbol_gedrueckt(self.mtm());
+        }
+
         #[unsafe(method(gewaehlt:))]
         fn gewaehlt(&self, punkt: &NSMenuItem) {
             if let (Some(a), Some(an)) = (Aktion::aus_nummer(punkt.tag()), ANSCHLUSS.get()) {
@@ -134,6 +152,7 @@ define_class!(
 
 struct Oberflaeche {
     symbol: Retained<NSStatusItem>,
+    menue: Retained<NSMenu>,
     /// Der Menüpunkt-Empfänger; das Menü hält ihn nur schwach
     _menue: Retained<Menue>,
     feld: Retained<NSTextField>,
@@ -169,7 +188,8 @@ fn menue_fuellen(ziel: &Menue, menue: &NSMenu) {
     let Some(an) = ANSCHLUSS.get() else { return };
     let s = (an.stand)();
     let neu = |titel: &str, a: Option<Aktion>, haken: bool| menue.addItem(&punkt(mtm, ziel, titel, a, haken));
-    neu(&format!("Funkel · Taste {}, zweimal tippen", s.taste), None, false);
+    neu("Funkel öffnen …", Some(Aktion::Fenster), false);
+    neu(&format!("Taste {}, zweimal tippen", s.taste), None, false);
     if !s.freigabe {
         neu("Freigabe fehlt: Bedienungshilfen öffnen …", Some(Aktion::Freigabe), false);
     }
@@ -205,7 +225,13 @@ pub fn aufbauen(mtm: MainThreadMarker) {
     let menue_objekt: Retained<Menue> = unsafe { msg_send![super(roh), init] };
     let menue = NSMenu::new(mtm);
     menue.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*menue_objekt)));
-    symbol.setMenu(Some(&menue));
+    if let Some(knopf) = symbol.button(mtm) {
+        unsafe {
+            knopf.setTarget(Some(&menue_objekt));
+            knopf.setAction(Some(sel!(symbolKlick:)));
+        }
+        knopf.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp);
+    }
 
     let feld = NSTextField::labelWithString(ns_string!(""), mtm);
     feld.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(15.0, 0.3)));
@@ -237,7 +263,7 @@ pub fn aufbauen(mtm: MainThreadMarker) {
     tafel.setBackgroundColor(Some(&NSColor::clearColor()));
     tafel.setContentView(Some(&feld));
 
-    UI.with(|u| *u.borrow_mut() = Some(Oberflaeche { symbol, _menue: menue_objekt, feld, tafel }));
+    UI.with(|u| *u.borrow_mut() = Some(Oberflaeche { symbol, menue, _menue: menue_objekt, feld, tafel }));
     zeichnen(mtm, &Zeigt::Bereit);
 }
 
@@ -301,6 +327,34 @@ fn eigenes_symbol() -> Option<Retained<NSImage>> {
     let bild = bild?;
     bild.setSize(NSSize::new(18.0, 18.0));
     Some(bild)
+}
+
+/// Linksklick auf das Symbol öffnet das Fenster, Rechtsklick das Menü.
+fn symbol_gedrueckt(mtm: MainThreadMarker) {
+    let rechts = NSApplication::sharedApplication(mtm)
+        .currentEvent()
+        .is_some_and(|e| matches!(e.r#type(), NSEventType::RightMouseUp | NSEventType::RightMouseDown));
+    if !rechts {
+        return crate::fenster::oeffnen(mtm);
+    }
+    UI.with(|u| {
+        if let Some(ui) = u.borrow().as_ref() {
+            ui.symbol.setMenu(Some(&ui.menue));
+            if let Some(k) = ui.symbol.button(mtm) {
+                unsafe { k.performClick(None) };
+            }
+            ui.symbol.setMenu(None);
+        }
+    });
+}
+
+/// Aus jedem Faden: Fenster öffnen.
+pub fn fenster_oeffnen() {
+    DispatchQueue::main().exec_async(|| {
+        if let Some(mtm) = MainThreadMarker::new() {
+            crate::fenster::oeffnen(mtm);
+        }
+    });
 }
 
 /// Aus jedem Faden: zeigt den Zustand.

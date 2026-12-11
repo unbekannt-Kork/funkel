@@ -2,6 +2,7 @@
 mod ablauf;
 mod anzeige;
 mod daten;
+mod fenster;
 mod kern;
 mod tasten;
 
@@ -86,7 +87,7 @@ fn main() {
                     // Der erste Lauf übersetzt die Grafik-Programme (Metal): eine Sekunde Stille vorab,
                     // sonst wartet das erste echte Diktat 8 s statt 1 s (gemessen am 11.12.2026)
                     let beginn = std::time::Instant::now();
-                    let _ = erkenner.erkennen(&vec![0.0; 16_000], "de", "", false);
+                    let _ = erkenner.erkennen(&vec![0.0; 20_000], "de", "", false);
                     protokoll(&format!("Modell bereit, Aufwärmen {:.1} s", beginn.elapsed().as_secs_f32()));
                 }
             }
@@ -180,9 +181,21 @@ fn main() {
                 }
             }
             Aktion::Beenden => anzeige::beenden(),
+            Aktion::Fenster => anzeige::fenster_oeffnen(),
+            Aktion::Umschalten => fuer_aktion.umschalten(),
+            Aktion::Aufbewahren(tage) => {
+                let mut w = fuer_aktion.einstellungen.lock().unwrap();
+                w.aufbewahren_tage = tage;
+                daten::speichern(&w);
+            }
         },
     );
+    fenster::schriften_laden();
     anzeige::aufbauen(mtm);
     let _: Arc<ablauf::Ablauf> = ablauf;
+    // Für Prüfläufe: Fenster gleich beim Start öffnen
+    if std::env::var_os("FUNKEL_FENSTER").is_some() {
+        anzeige::fenster_oeffnen();
+    }
     anzeige::laufen(mtm);
 }

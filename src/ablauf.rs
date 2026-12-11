@@ -219,6 +219,7 @@ impl Ablauf {
             tasten::ton_fertig();
         }
         anzeige::melden(Zeigt::Fertig);
+        crate::fenster::verlauf_neu();
         if let Some(gestoppt) = self.gestoppt.lock().unwrap().take() {
             protokoll(&format!("Fertig nach {:.1} s ab Stopp", gestoppt.elapsed().as_secs_f32()));
         }
@@ -249,6 +250,7 @@ impl Ablauf {
         }
         self.zurueck();
         anzeige::melden(Zeigt::Fehler(text.to_string()));
+        crate::fenster::verlauf_neu();
         std::thread::sleep(Duration::from_secs(4));
         if *self.phase.lock().unwrap() == Phase::Bereit {
             anzeige::melden(Zeigt::Bereit);
