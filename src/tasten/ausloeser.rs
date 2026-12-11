@@ -1,7 +1,6 @@
 //! Doppeltipp auf eine Taste — beim Beenden reicht ein Tipp.
 //!
-//! Übernommen aus dem Vorgänger (ein internes Diktierwerkzeug), wo
-//! jede Regel an einem echten Fehler gelernt wurde:
+//! Jede Regel hier ist an einem echten Fehler gelernt:
 //! * Der erste Tipp wird zurückgehalten und nachgeschickt, wenn kein zweiter
 //!   kommt. Durchlassen geht nicht: `^` ist auf deutschen Tastaturen eine tote
 //!   Taste, eine Rücktaste träfe das Zeichen davor.
@@ -12,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::plattform;
+use super::mac as plattform;
 
 pub const TOTZEIT: Duration = Duration::from_millis(1600);
 
@@ -73,24 +72,12 @@ struct Abgriff {
 
 pub struct Rueckrufe {
     pub ausloesen: Box<dyn Fn() + Send + Sync>,
-    /// Ziffer 1–5 während der Schnellwahl nach einem Diktat
-    pub umwandeln: Box<dyn Fn(u8) + Send + Sync>,
     pub gelernt: Box<dyn Fn(u32) + Send + Sync>,
     pub laeuft: Arc<AtomicBool>,
 }
 
 static ABGRIFF: OnceLock<Mutex<Abgriff>> = OnceLock::new();
 static RUECKRUFE: OnceLock<Rueckrufe> = OnceLock::new();
-/// Bis wann Ziffern 1–5 einen Modus wählen statt getippt zu werden
-static WAHL_BIS: Mutex<Option<Instant>> = Mutex::new(None);
-
-pub fn wahl_oeffnen(dauer: Duration) {
-    *WAHL_BIS.lock().unwrap() = Some(Instant::now() + dauer);
-}
-
-pub fn wahl_schliessen() {
-    *WAHL_BIS.lock().unwrap() = None;
-}
 
 /// Hängt den Abgriff an. `false` = keine Freigabe (Mac: Bedienungshilfen).
 pub fn starten(taste: u32, fenster_ms: u64, rueckrufe: Rueckrufe) -> bool {
@@ -100,18 +87,19 @@ pub fn starten(taste: u32, fenster_ms: u64, rueckrufe: Rueckrufe) -> bool {
         lernen: false,
     }));
     let _ = RUECKRUFE.set(rueckrufe);
-    plattform::abgriff_starten(taste_gedrueckt)
+    let ok = plattform::abgriff_starten(taste_gedrueckt);
+    hardware_nachholen();
+    ok
+}
+
+/// Hardware-Mitlesen für gesperrte Eingabe; sicher bei jedem Aufruf, läuft nur einmal.
+pub fn hardware_nachholen() {
+    plattform::hid_starten(taste_hardware);
 }
 
 /// Erneut anhängen, z. B. nachdem die Freigabe erst nach dem Start erteilt wurde.
 pub fn neu_anhaengen() -> bool {
     ABGRIFF.get().is_some() && plattform::abgriff_starten(taste_gedrueckt)
-}
-
-pub fn taste_setzen(taste: u32) {
-    if let Some(a) = ABGRIFF.get() {
-        a.lock().unwrap().taste = taste;
-    }
 }
 
 pub fn lernen() {
@@ -123,20 +111,17 @@ pub fn lernen() {
 /// Rückruf aus dem Abgriff des Betriebssystems. Muss schnell sein: das System
 /// wartet mit jedem Anschlag darauf. Rückgabe `true` = Anschlag verschlucken.
 fn taste_gedrueckt(code: u32, mit_zusatztaste: bool, gehalten: bool) -> bool {
+    taste_verarbeiten(code, mit_zusatztaste, gehalten, false)
+}
+
+/// Aus dem Hardware-Mitlesen: die Taste ist schon beim Programm angekommen,
+/// sie wird weder verschluckt noch später nachgeschickt.
+fn taste_hardware(code: u32, mit_zusatztaste: bool, gehalten: bool) -> bool {
+    taste_verarbeiten(code, mit_zusatztaste, gehalten, true)
+}
+
+fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_getippt: bool) -> bool {
     let (Some(abgriff), Some(rueck)) = (ABGRIFF.get(), RUECKRUFE.get()) else { return false };
-    // Schnellwahl: nur unmittelbar nach einem Diktat, jede andere Taste beendet sie
-    {
-        let mut wahl = WAHL_BIS.lock().unwrap();
-        if wahl.is_some_and(|bis| Instant::now() < bis) && !gehalten {
-            *wahl = None;
-            if let (false, Some(n)) = (mit_zusatztaste, plattform::ziffer(code)) {
-                std::thread::spawn(move || (RUECKRUFE.get().unwrap().umwandeln)(n));
-                return true;
-            }
-        } else {
-            *wahl = None;
-        }
-    }
     let mut a = abgriff.lock().unwrap();
     if a.lernen {
         if mit_zusatztaste {
@@ -161,6 +146,7 @@ fn taste_gedrueckt(code: u32, mit_zusatztaste: bool, gehalten: bool) -> bool {
             std::thread::spawn(|| (RUECKRUFE.get().unwrap().ausloesen)());
             true
         }
+        Entscheid::Zurueckhalten(_) if schon_getippt => false,
         Entscheid::Zurueckhalten(nummer) => {
             std::thread::spawn(move || {
                 std::thread::sleep(fenster);

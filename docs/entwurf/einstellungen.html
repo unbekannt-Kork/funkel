@@ -1,0 +1,54 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><style>
+@font-face{font-family:Archivo;src:url(archivo-variabel.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+:root{--text:#17171a;--zweit:#4a4a50;--leise:#6a6969;--linie:#cbcbce;--fein:#dcd9d1;--stark:#17171a;--lila:#24205f;--rot:#bf3c26;--gruen:#277850;--grund:#fff;--rand:#e1ded6;--still:#f3f1ec}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:680px;font:14px system-ui,-apple-system,sans-serif;color:var(--text);background:#d8d6d0;display:flex;align-items:center;justify-content:center}
+.fenster{width:1040px;height:640px;background:var(--grund);display:flex;border:1px solid #9a978f;box-shadow:0 20px 48px rgb(0 0 0/.22)}
+.rahmen{width:232px;background:var(--still);border-right:1px solid var(--rand);padding:20px 0;display:flex;flex-direction:column}
+.marke{display:flex;align-items:center;gap:10px;padding:0 24px 24px;font:720 18px Archivo;font-stretch:112%}
+.marke svg{width:24px;height:24px}
+.punkt{display:flex;align-items:center;gap:12px;height:44px;padding:0 24px;color:var(--zweit);font-size:15px;border-left:3px solid transparent}
+.punkt svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.punkt.an{color:var(--text);font-weight:600;border-left-color:var(--lila);background:#f0efea}
+.fuss{margin-top:auto;padding:0 24px;color:var(--leise);font-size:13px;line-height:1.5}
+.inhalt{flex:1;padding:32px 44px;overflow:hidden}
+h1{font:720 30px Archivo;font-stretch:112%;letter-spacing:-.01em}
+.kopf{display:flex;align-items:flex-start;justify-content:space-between}
+.unter{color:var(--zweit);margin-top:6px;font-size:14px}
+.knopf{display:flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:4px;font:600 14px system-ui;background:var(--lila);color:#fff;border:0}
+.knopf svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.abschnitt{margin-top:32px;font:700 14px Archivo;font-stretch:112%;color:var(--zweit);padding-bottom:8px;border-bottom:2px solid var(--stark)}
+.zeile{display:grid;grid-template-columns:64px minmax(0,1fr) 56px 88px;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--fein)}
+.zeit{color:var(--leise);font-size:13px;font-variant-numeric:tabular-nums}
+.titel{font-size:15px;font-weight:600}.sub{color:var(--zweit);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zahl{text-align:right;font-variant-numeric:tabular-nums;color:var(--zweit)}
+.marke-st{justify-self:end;font-size:13px;font-weight:600;color:var(--gruen)}
+.marke-st.rot{color:var(--rot)}
+.status{display:flex;gap:44px;margin-top:28px}
+.status div b{display:block;font:800 30px Archivo;font-stretch:112%}
+.status div span{color:var(--leise);font-size:13px}
+.satz{display:grid;grid-template-columns:1fr auto;align-items:center;padding:16px 0;border-bottom:1px solid var(--fein);min-height:64px}
+.satz .titel{display:flex;align-items:center;gap:12px}
+.satz svg{width:20px;height:20px;fill:none;stroke:var(--zweit);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.wert{color:var(--zweit);display:flex;align-items:center;gap:10px}
+.sch{width:40px;height:24px;border-radius:12px;background:var(--lila);position:relative}.sch:after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sch.aus{background:#b9b6ad}.sch.aus:after{right:auto;left:3px}
+.rand{display:inline-block;border:1px solid var(--feld,#8c887e);border-radius:4px;padding:8px 12px;min-width:210px;color:var(--text)}
+.sub2{color:var(--leise);font-size:13px;margin-top:2px;font-weight:400}
+</style><body><div class="fenster">
+<div class="rahmen"><div class="marke"><svg viewBox="0 0 24 24" fill="none" stroke="#24205f" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Funkel</div>
+<div class="punkt an"><svg viewBox="0 0 24 24"><path d="M5 4h14M5 9h14M5 14h9M5 19h6"/></svg>Diktate</div>
+<div class="punkt an"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Einstellungen</div>
+<div class="punkt"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/></svg>Wörterbuch</div>
+<div class="fuss">Version 1.0.0<br>Läuft offline auf diesem Mac</div></div>
+<div class="inhalt">
+<div class="kopf"><div><h1>Einstellungen</h1><div class="unter">Änderungen gelten sofort.</div></div></div>
+<div class="abschnitt">Diktat</div>
+<div class="satz"><div class="titel"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 12h16M4 16h10"/></svg><div>Taste<div class="sub2">Zweimal tippen startet, einmal tippen beendet.</div></div></div><div class="wert"><span class="rand">^ (unter Escape)</span><span style="color:#24205f;font-weight:600">Ändern →</span></div></div>
+<div class="satz"><div class="titel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><div>Sprache<div class="sub2">Automatisch erkennt Deutsch oder Englisch.</div></div></div><div class="wert"><span class="rand">Automatisch</span></div></div>
+<div class="satz"><div class="titel"><svg viewBox="0 0 24 24"><path d="M8 4h8l3 3v13H5V7zM9 12h6M9 16h4"/></svg><div>Text sofort einfügen<div class="sub2">Aus: der Text liegt nur in der Zwischenablage.</div></div></div><div class="wert"><span class="sch aus"></span></div></div>
+<div class="satz"><div class="titel"><svg viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9zM17 9a4 4 0 0 1 0 6"/></svg><div>Ton, wenn fertig</div></div><div class="wert"><span class="sch"></span></div></div>
+<div class="abschnitt">Daten</div>
+<div class="satz"><div class="titel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div>Aufnahmen aufbewahren<div class="sub2">Ton und Text bleiben nur auf diesem Mac.</div></div></div><div class="wert"><span class="rand">7 Tage</span></div></div>
+<div class="satz"><div class="titel"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><div>Freigaben<div class="sub2">Bedienungshilfen, Eingabeüberwachung, Mikrofon</div></div></div><div class="wert"><span style="color:#277850;font-weight:600">Erteilt</span></div></div>
+</div></div></body></html>
