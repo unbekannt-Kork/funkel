@@ -2,6 +2,8 @@
 //! Einfügen, Freigaben, Fenster über allem.
 #[cfg(target_os = "macos")]
 mod mac;
+#[cfg(target_os = "macos")]
+mod hid;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub mod zusatz;
 #[cfg(target_os = "macos")]

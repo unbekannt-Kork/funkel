@@ -2,6 +2,7 @@
 use super::Rueckruf;
 
 pub fn abgriff_starten(_: Rueckruf) -> bool { false }
+pub fn hid_starten(_: Rueckruf) -> bool { false }
 pub fn abgriff_wach_halten() -> bool { false }
 pub fn abgriff_taub() -> bool { false }
 pub fn taste_senden(_: u32) {}

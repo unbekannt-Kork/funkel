@@ -206,6 +206,11 @@ pub fn abgriff_starten(rueckruf: Rueckruf) -> bool {
     fertig_rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(false)
 }
 
+/// Zusätzliches Mitlesen über die Hardware, wenn ein Programm die sichere Eingabe hält.
+pub fn hid_starten(rueckruf: Rueckruf) -> bool {
+    super::hid::starten(rueckruf)
+}
+
 /// Wächter: abgeschaltet → wieder an. Liefert `false`, wenn der Abgriff fehlt oder ungültig ist.
 pub fn abgriff_wach_halten() -> bool {
     let tap = TAP.load(Ordering::SeqCst);
