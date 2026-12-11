@@ -19,5 +19,4 @@ Danach baut Funkel keine Verbindung mehr auf.
 Damit entsteht keine Auftragsverarbeitung (Art. 28 DSGVO) durch Funkel.
 
 **Löschen:** App entfernen und die Ordner `funkel` im Konfigurations- und
-Datenordner löschen (Mac: `~/Library/Application Support/funkel`, Windows:
-`%APPDATA%\funkel`).
+Datenordner löschen (`~/Library/Application Support/funkel`).
