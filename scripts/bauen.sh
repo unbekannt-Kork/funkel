@@ -5,7 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-ZERT="${FUNKEL_ZERTIFIKAT:-Apple Development: louisweniger@icloud.com (YM33T27HGG)}"
+# Zertifikat: FUNKEL_ZERTIFIKAT oder das erste „Apple Development“ im Schlüsselbund (fest, Freigaben bleiben)
+ZERT="${FUNKEL_ZERTIFIKAT:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development[^"]*\)".*/\1/p' | head -1)}"
+[ -n "$ZERT" ] || { echo "Kein Signier-Zertifikat gefunden (FUNKEL_ZERTIFIKAT setzen)"; exit 1; }
 cargo build --release
 APP=target/bundle/Funkel.app
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
