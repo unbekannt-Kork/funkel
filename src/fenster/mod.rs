@@ -37,6 +37,8 @@ define_class!(
                 2 => anzeige::tue(Aktion::Ton),
                 3 => anzeige::tue(Aktion::Sprache(SPRACHEN[auswahl.clamp(0, 2) as usize].0)),
                 4 => anzeige::tue(Aktion::Aufbewahren(FRISTEN[auswahl.clamp(0, 3) as usize].0)),
+                5 => anzeige::tue(Aktion::BeendenDoppelt),
+                6 => anzeige::tue(Aktion::Mikrofon(auswahl.max(0) as usize)),
                 _ => {}
             }
         }
@@ -125,7 +127,7 @@ fn seite_zeigen(mtm: MainThreadMarker, n: usize) {
 pub fn oeffnen(mtm: MainThreadMarker) {
     let schon = FENSTER.with(|f| f.borrow().is_some());
     if !schon {
-        let rahmen_f = rahmen(0.0, 0.0, 1040.0, 660.0);
+        let rahmen_f = rahmen(0.0, 0.0, 1040.0, 940.0);
         let stil = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable | NSWindowStyleMask::Resizable;
         let fenster = unsafe { NSWindow::initWithContentRect_styleMask_backing_defer(NSWindow::alloc(mtm), rahmen_f, stil, NSBackingStoreType::Buffered, false) };
         unsafe { fenster.setReleasedWhenClosed(false) };

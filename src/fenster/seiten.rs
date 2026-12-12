@@ -207,7 +207,7 @@ pub fn einstellungen(mtm: MainThreadMarker, w: f64, h: f64, ziel: &AnyObject) ->
     let rechts = w - 2.0 * RAND_INNEN;
     let mut y = abschnitt(mtm, &s, w, 118.0, "Diktat");
     let taste = e.taste.unwrap_or_else(tasten::standard_taste);
-    let z = zeile_mit_text(mtm, &s, w, y, "keyboard", "Taste", "Zweimal tippen startet, zweimal tippen beendet.");
+    let z = zeile_mit_text(mtm, &s, w, y, "keyboard", "Taste", "Zweimal tippen startet. Beenden: siehe unten.");
     let feld = Flaeche::neu(mtm, rechts - 210.0 - 90.0, 20.0, 150.0, 32.0);
     feld.umrandet(FELD);
     feld.setAutoresizingMask(masken(false, true));
@@ -226,6 +226,16 @@ pub fn einstellungen(mtm: MainThreadMarker, w: f64, h: f64, ziel: &AnyObject) ->
     y += 72.0;
     let z = zeile_mit_text(mtm, &s, w, y, "speaker.wave.2", "Ton, wenn fertig", "");
     z.addSubview(&schalter(mtm, ziel, 2, e.ton, rechts - 40.0));
+    y += 72.0;
+    let z = zeile_mit_text(mtm, &s, w, y, "hand.tap", "Zum Beenden doppelt tippen", "Aus: ein einzelner Tipp beendet das Diktat.");
+    z.addSubview(&schalter(mtm, ziel, 5, e.beenden_doppelt, rechts - 40.0));
+    y += 72.0;
+    let z = zeile_mit_text(mtm, &s, w, y, "mic", "Mikrofon", "Automatisch nimmt Bluetooth zuletzt, damit die Musik klar bleibt.");
+    let namen = crate::kern::aufnahme::mikrofon_namen();
+    let mut liste: Vec<&str> = vec!["Automatisch"];
+    liste.extend(namen.iter().map(|n| n.as_str()));
+    let i = namen.iter().position(|n| *n == e.mikrofon).map_or(0, |p| p + 1);
+    z.addSubview(&wahlfeld(mtm, ziel, 6, &liste, i, rechts - 210.0));
     y += 72.0 + 32.0;
     y = abschnitt(mtm, &s, w, y, "Daten und Freigaben");
     let z = zeile_mit_text(mtm, &s, w, y, "clock", "Aufnahmen aufbewahren", "Ton und Text bleiben nur auf diesem Mac.");

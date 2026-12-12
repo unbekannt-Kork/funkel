@@ -38,15 +38,15 @@ impl Doppeltipp {
         Self { fenster, letzter: None, tot_bis: None, nummer: 0 }
     }
 
-    /// Start und Ende sind beide ein Doppeltipp: ein einzelner Tipp löst nie aus, auch während
-    /// der Aufnahme nicht (sonst schaltet bei Funktionstasten das Mikrofon um).
-    pub fn tipp(&mut self, jetzt: Instant, _laeuft: bool) -> Entscheid {
+    /// Start ist immer ein Doppeltipp. `einzeln_beendet`: während der Aufnahme beendet schon ein
+    /// einzelner Tipp (Einstellung), sonst braucht auch das Ende zwei.
+    pub fn tipp(&mut self, jetzt: Instant, einzeln_beendet: bool) -> Entscheid {
         if self.tot_bis.is_some_and(|t| jetzt < t) {
             return Entscheid::Schlucken;
         }
         self.nummer += 1;
         let zweiter = self.letzter.is_some_and(|l| jetzt.duration_since(l) <= self.fenster);
-        if zweiter {
+        if zweiter || einzeln_beendet {
             self.letzter = None;
             self.tot_bis = Some(jetzt + TOTZEIT);
             return Entscheid::Ausloesen;
@@ -77,6 +77,9 @@ pub struct Rueckrufe {
     pub gelernt: Box<dyn Fn(u32) + Send + Sync>,
     pub laeuft: Arc<AtomicBool>,
 }
+
+/// Zum Beenden doppelt tippen? Sonst beendet ein einzelner Tipp.
+pub static BEENDEN_DOPPELT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 static ABGRIFF: OnceLock<Mutex<Abgriff>> = OnceLock::new();
 static RUECKRUFE: OnceLock<Rueckrufe> = OnceLock::new();
@@ -142,13 +145,14 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
         return false;
     }
     let laeuft = rueck.laeuft.load(Ordering::SeqCst);
-    let entscheid = a.logik.tipp(Instant::now(), laeuft);
+    let einzeln = laeuft && !BEENDEN_DOPPELT.load(Ordering::SeqCst);
+    let entscheid = a.logik.tipp(Instant::now(), einzeln);
     let fenster = a.logik.fenster;
     let taste = a.taste;
     drop(a);
     crate::daten::protokoll(&format!("Taste: {} ({}, Aufnahme {})", match &entscheid { Entscheid::Ausloesen => "ausgelöst", Entscheid::Schlucken => "verschluckt", Entscheid::Zurueckhalten(_) => "erster Tipp" }, if schon_getippt { "Hardware" } else { "Abgriff" }, if laeuft { "läuft" } else { "aus" }));
     if schon_getippt {
-        let n = zu_loeschen(&entscheid, plattform::ist_tot(taste));
+        let n = zu_loeschen(&entscheid, einzeln, plattform::ist_tot(taste));
         if n > 0 {
             std::thread::spawn(move || zeichen_zurueck(n));
         }
@@ -181,11 +185,11 @@ fn ist_funktionstaste(code: u32) -> bool {
     matches!(code, 96..=101 | 103 | 105..=107 | 109 | 111 | 113 | 118 | 120 | 122 | 64 | 79 | 80 | 90)
 }
 
-fn zu_loeschen(e: &Entscheid, tot: bool) -> usize {
+fn zu_loeschen(e: &Entscheid, einzeln: bool, tot: bool) -> usize {
     match e {
         Entscheid::Zurueckhalten(_) => 0,
         Entscheid::Schlucken => 1,
-        Entscheid::Ausloesen if tot => 1,
+        Entscheid::Ausloesen if tot || einzeln => 1,
         Entscheid::Ausloesen => 2,
     }
 }
@@ -231,21 +235,27 @@ mod tests {
     }
 
     #[test]
-    fn waehrend_der_aufnahme_beendet_erst_der_doppeltipp() {
+    fn doppeltes_beenden_braucht_zwei_tipps() {
         let mut d = Doppeltipp::neu(ms(550));
         let t = Instant::now();
-        assert!(matches!(d.tipp(t, true), Entscheid::Zurueckhalten(_)), "ein Tipp allein beendet nicht");
-        assert_eq!(d.tipp(t + ms(200), true), Entscheid::Ausloesen);
+        assert!(matches!(d.tipp(t, false), Entscheid::Zurueckhalten(_)), "ein Tipp allein beendet nicht");
+        assert_eq!(d.tipp(t + ms(200), false), Entscheid::Ausloesen);
+    }
+
+    #[test]
+    fn einfaches_beenden_ein_tipp() {
+        let mut d = Doppeltipp::neu(ms(550));
+        assert_eq!(d.tipp(Instant::now(), true), Entscheid::Ausloesen);
     }
 
     #[test]
     fn nach_dem_ausloesen_wird_verschluckt() {
         let mut d = Doppeltipp::neu(ms(550));
         let t = Instant::now();
-        d.tipp(t, true);
-        assert_eq!(d.tipp(t + ms(200), true), Entscheid::Ausloesen);
-        assert_eq!(d.tipp(t + ms(800), true), Entscheid::Schlucken);
-        assert!(matches!(d.tipp(t + ms(1900), true), Entscheid::Zurueckhalten(_)));
+        d.tipp(t, false);
+        assert_eq!(d.tipp(t + ms(200), false), Entscheid::Ausloesen);
+        assert_eq!(d.tipp(t + ms(800), false), Entscheid::Schlucken);
+        assert!(matches!(d.tipp(t + ms(1900), false), Entscheid::Zurueckhalten(_)));
     }
 
     #[test]
@@ -259,9 +269,10 @@ mod tests {
 
     #[test]
     fn rucktasten_nach_ungeschluckten_tipps() {
-        assert_eq!(zu_loeschen(&Entscheid::Zurueckhalten(1), true), 0, "erster Tipp bleibt vorerst");
-        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, true), 1, "tote Taste: nur ein Zeichen");
-        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false), 2, "normale Taste: zwei Zeichen");
-        assert_eq!(zu_loeschen(&Entscheid::Schlucken, false), 1);
+        assert_eq!(zu_loeschen(&Entscheid::Zurueckhalten(1), false, true), 0, "erster Tipp bleibt vorerst");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false, true), 1, "tote Taste: nur ein Zeichen");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false, false), 2, "normale Taste: zwei Zeichen");
+        assert_eq!(zu_loeschen(&Entscheid::Schlucken, false, false), 1);
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, true, false), 1, "einfaches Beenden: ein Tipp");
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "funkel"
-version = "1.1.1"
+version = "1.2.0"
 description = "Diktieren mit zwei Tipps, offline, auf dem Mac"
 authors = ["Theo Studio"]
 license = "MIT"

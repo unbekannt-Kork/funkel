@@ -9,3 +9,4 @@
 - 11.12.2026: Funkel 1.0.0 — Fenster (Diktate, Einstellungen, Wörterbuch) im CRM-Look und neues Zeichen; gebaut, getestet (clippy, 48 Tests), Fenster per Bild geprüft; Installation offen
 - 12.12.2026: Funkel 1.1.0 — Farbrand und Anzeigefeld wie in 0.3.x zurück (nativ in Core Animation: drehender Farbverlauf-Rand, grüne Kante bei der Erkennung, dunkles Feld mit Punkt, Laufzeit, Balken, Haken), Mac bleibt während der Aufnahme wach und ungedrosselt, Mikrofon-Freigabe wird beim Start erfragt und protokolliert, neues Zeichen (Anzeigefeld mit Punkt und Haken im Farbrand); gebaut, getestet (clippy, 50 Tests), Anzeige per Bild geprüft
 - 12.12.2026 1.1.1: Rand dicker, Hardware-Fallback immer, Rücktasten für ^, Symbolklick beendet, automatische Rettung unfertiger Aufnahmen
+- 12.12.2026 1.2.0: Beenden per Einzeltipp als Standard (Einstellung), Linksklick startet/beendet, Mikrofonwahl (Bluetooth zuletzt), Rest wird vor dem Stopp erkannt

@@ -45,6 +45,9 @@ pub enum Aktion {
     Fenster,
     Umschalten,
     Aufbewahren(u32),
+    BeendenDoppelt,
+    /// 0 = automatisch, sonst Nummer in `kern::aufnahme::mikrofon_namen` plus 1
+    Mikrofon(usize),
 }
 
 const SPRACHEN: [(&str, &str); 3] = [("auto", "Automatisch (Deutsch, Englisch)"), ("de", "Deutsch"), ("en", "Englisch")];
@@ -64,6 +67,8 @@ impl Aktion {
             Aktion::Wiederherstellen => 9,
             Aktion::Beenden => 10,
             Aktion::Fenster => 11,
+            Aktion::BeendenDoppelt => 12,
+            Aktion::Mikrofon(i) => 200 + i as isize,
             Aktion::Umschalten | Aktion::Aufbewahren(_) => 0,
         }
     }
@@ -82,6 +87,8 @@ impl Aktion {
             9 => Aktion::Wiederherstellen,
             10 => Aktion::Beenden,
             11 => Aktion::Fenster,
+            12 => Aktion::BeendenDoppelt,
+            200..=299 => Aktion::Mikrofon((n - 200) as usize),
             _ => return None,
         })
     }
@@ -97,6 +104,10 @@ pub struct MenueStand {
     pub modell_fehlt: bool,
     /// z. B. „15:51, 2:30 min“, wenn eine Aufnahme unfertig liegt
     pub unfertig: Option<String>,
+    pub beenden_doppelt: bool,
+    /// Echte Mikrofone und das gewählte (leer = automatisch)
+    pub mikrofone: Vec<String>,
+    pub mikrofon: String,
 }
 
 struct Anschluss {
@@ -186,7 +197,7 @@ fn menue_fuellen(ziel: &Menue, menue: &NSMenu) {
     let s = (an.stand)();
     let neu = |titel: &str, a: Option<Aktion>, haken: bool| menue.addItem(&punkt(mtm, ziel, titel, a, haken));
     neu("Funkel öffnen …", Some(Aktion::Fenster), false);
-    neu(&format!("Taste {}, zweimal tippen", s.taste), None, false);
+    neu(&format!("Taste {}: zweimal tippen startet, {} beendet", s.taste, if s.beenden_doppelt { "zweimal tippen" } else { "einmal tippen" }), None, false);
     if !s.freigabe {
         neu("Freigabe fehlt: Bedienungshilfen öffnen …", Some(Aktion::Freigabe), false);
     }
@@ -203,7 +214,13 @@ fn menue_fuellen(ziel: &Menue, menue: &NSMenu) {
     menue.addItem(&NSMenuItem::separatorItem(mtm));
     neu("Text sofort einfügen", Some(Aktion::Einfuegen), s.einfuegen);
     neu("Ton, wenn fertig", Some(Aktion::Ton), s.ton);
+    neu("Zum Beenden doppelt tippen", Some(Aktion::BeendenDoppelt), s.beenden_doppelt);
     neu("Andere Taste wählen …", Some(Aktion::TasteAendern), false);
+    menue.addItem(&NSMenuItem::separatorItem(mtm));
+    neu("Mikrofon: Automatisch (nicht Bluetooth zuerst)", Some(Aktion::Mikrofon(0)), s.mikrofon.is_empty());
+    for (i, n) in s.mikrofone.iter().enumerate() {
+        neu(&format!("Mikrofon: {n}"), Some(Aktion::Mikrofon(i + 1)), *n == s.mikrofon);
+    }
     menue.addItem(&NSMenuItem::separatorItem(mtm));
     neu("Aufnahmen zeigen", Some(Aktion::Verlauf), false);
     neu("Wörterbuch bearbeiten", Some(Aktion::Woerterbuch), false);
@@ -234,12 +251,7 @@ pub fn aufbauen(mtm: MainThreadMarker) {
     zeichnen(mtm, &Zeigt::Bereit);
 }
 
-/// Läuft gerade eine Aufnahme? Dann beendet ein Klick auf das Menüleisten-Symbol sie
-/// (Notausgang, falls die Taste nie ankommt).
-static AUFNAHME_ZEIGT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 fn zeichnen(mtm: MainThreadMarker, z: &Zeigt) {
-    AUFNAHME_ZEIGT.store(matches!(z, Zeigt::Hoert { .. } | Zeigt::Stumm), std::sync::atomic::Ordering::SeqCst);
     UI.with(|u| {
         let u = u.borrow();
         let Some(ui) = u.as_ref() else { return };
@@ -281,18 +293,17 @@ fn eigenes_symbol() -> Option<Retained<NSImage>> {
     Some(bild)
 }
 
-/// Linksklick auf das Symbol öffnet das Fenster, Rechtsklick das Menü.
+/// Linksklick auf das Symbol startet oder beendet das Diktat, Rechtsklick öffnet das Menü.
 fn symbol_gedrueckt(mtm: MainThreadMarker) {
     let rechts = NSApplication::sharedApplication(mtm)
         .currentEvent()
         .is_some_and(|e| matches!(e.r#type(), NSEventType::RightMouseUp | NSEventType::RightMouseDown));
     if !rechts {
-        if AUFNAHME_ZEIGT.load(std::sync::atomic::Ordering::SeqCst) {
-            if let Some(an) = ANSCHLUSS.get() {
-                return (an.aktion)(Aktion::Umschalten);
-            }
+        // Linksklick: Diktat starten oder beenden. Fenster und Einstellungen: Rechtsklick, „Funkel öffnen“.
+        if let Some(an) = ANSCHLUSS.get() {
+            (an.aktion)(Aktion::Umschalten);
         }
-        return crate::fenster::oeffnen(mtm);
+        return;
     }
     UI.with(|u| {
         if let Some(ui) = u.borrow().as_ref() {

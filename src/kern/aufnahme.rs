@@ -91,20 +91,50 @@ fn virtuell(name: &str) -> bool {
     VIRTUELL.iter().any(|v| n.contains(v))
 }
 
-/// Reihenfolge der Mikrofone: das Standardgerät zuerst, dann alle anderen echten.
-/// Virtuelle Geräte nie, jeder Name nur einmal.
-fn reihenfolge(namen: &[String], standard: Option<&str>) -> Vec<usize> {
+/// Reihenfolge der Mikrofone: zuerst das ausdrücklich gewählte, dann alle, die weder Bluetooth
+/// noch der Klinkeneingang sind, unter ihnen das Standardgerät vorn; dann das Standardgerät,
+/// dann alle übrigen echten. Virtuelle Geräte nie, jeder Name nur einmal.
+fn reihenfolge(namen: &[String], standard: Option<&str>, gewaehlt: Option<&str>) -> Vec<usize> {
+    use crate::kern::geraete::{bluetooth, ist_klinke};
     let mut reihe: Vec<usize> = Vec::new();
     let mut nehmen = |i: usize| {
         if !virtuell(&namen[i]) && !reihe.iter().any(|&j| namen[j] == namen[i]) {
             reihe.push(i);
         }
     };
-    if let Some(i) = standard.and_then(|s| namen.iter().position(|n| n == s)) {
+    let std_i = standard.and_then(|s| namen.iter().position(|n| n == s));
+    let bevorzugt = |i: usize| !bluetooth(&namen[i]) && !ist_klinke(&namen[i]);
+    if let Some(i) = gewaehlt.and_then(|g| namen.iter().position(|n| n == g)) {
+        nehmen(i);
+    }
+    if let Some(i) = std_i.filter(|&i| bevorzugt(i)) {
+        nehmen(i);
+    }
+    (0..namen.len()).filter(|&i| bevorzugt(i)).for_each(&mut nehmen);
+    if let Some(i) = std_i {
         nehmen(i);
     }
     (0..namen.len()).for_each(nehmen);
     reihe
+}
+
+static GEWAEHLT: Mutex<Option<String>> = Mutex::new(None);
+
+/// Ausdrücklich gewähltes Mikrofon (`None` = automatisch)
+pub fn mikrofon_waehlen(name: Option<String>) {
+    *GEWAEHLT.lock().unwrap() = name.filter(|n| !n.is_empty());
+}
+
+fn gewaehlt_mikrofon() -> Option<String> {
+    GEWAEHLT.lock().unwrap().clone()
+}
+
+/// Namen aller echten Mikrofone für das Menü
+pub fn mikrofon_namen() -> Vec<String> {
+    let host = cpal::default_host();
+    let mut namen: Vec<String> = host.input_devices().map(|d| d.filter_map(|d| d.name().ok()).filter(|n| !virtuell(n)).collect()).unwrap_or_default();
+    namen.dedup();
+    namen
 }
 
 /// Alle echten Mikrofone, das Standardgerät vorn.
@@ -117,7 +147,7 @@ fn geraete() -> Result<Vec<(String, cpal::Device)>, String> {
         .map(|d| (d.name().unwrap_or_default(), d))
         .collect();
     let namen: Vec<String> = alle.iter().map(|(n, _)| n.clone()).collect();
-    let reihe = reihenfolge(&namen, standard.as_deref());
+    let reihe = reihenfolge(&namen, standard.as_deref(), gewaehlt_mikrofon().as_deref());
     let mut alle: Vec<Option<(String, cpal::Device)>> = alle.into_iter().map(Some).collect();
     let liste: Vec<_> = reihe.into_iter().filter_map(|i| alle[i].take()).collect();
     if liste.is_empty() {
@@ -392,9 +422,16 @@ mod tests {
             .iter()
             .map(|s| s.to_string())
             .collect();
-        assert_eq!(reihenfolge(&namen, Some("AirPods Pro")), vec![2, 1]);
-        assert_eq!(reihenfolge(&namen, Some("BlackHole 2ch")), vec![1, 2]);
-        assert_eq!(reihenfolge(&namen, None), vec![1, 2]);
+        // AirPods als Standard und nichts anderes: AirPods bleiben vorn
+        assert_eq!(reihenfolge(&namen, Some("AirPods Pro"), None), vec![2, 1]);
+        assert_eq!(reihenfolge(&namen, Some("BlackHole 2ch"), None), vec![1, 2]);
+        // Ausdrücklich gewählte Klinke geht vor alles
+        assert_eq!(reihenfolge(&namen, Some("AirPods Pro"), Some("Externes Mikrofon")), vec![1, 2]);
+        // Unbekannter Name wird ignoriert
+        assert_eq!(reihenfolge(&namen, Some("AirPods Pro"), Some("Gibt es nicht")), vec![2, 1]);
+        // USB-Mikrofon geht immer vor Bluetooth
+        let usb: Vec<String> = ["AirPods Pro", "Blue Yeti"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(reihenfolge(&usb, Some("AirPods Pro"), None), vec![1, 0]);
     }
 
     #[test]

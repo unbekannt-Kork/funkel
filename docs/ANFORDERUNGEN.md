@@ -76,7 +76,7 @@ F-20 Umgebungsvariablen für Prüfläufe. Soll: `FUNKEL_VORSCHAU` (beliebiger We
 
 ## 2. Tasten
 
-T-01 Doppeltipp-Logik (seit 12.12.2026 gilt der Doppeltipp für Start und Ende; ein einzelner Tipp beendet nie, Funktionstasten werden bei einem einzelnen Tipp nie nachgeschickt; die folgende Beschreibung eines einzelnen Tipps zum Beenden ist überholt). Soll: Das Zeitfenster ist `doppeltipp_ms` (Standard 550 ms), mindestens 250 ms. Die Logik ist eine reine Zustandsmaschine (`Doppeltipp`) mit den Zuständen „letzter Tipp“ und „tot bis“:
+T-01 Doppeltipp-Logik (Stand 1.2.0: Start immer Doppeltipp; Beenden per Einzeltipp, wenn `beenden_doppelt` aus ist (Standard), sonst Doppeltipp; Funktionstasten werden bei einem einzelnen Tipp ohne Aufnahme nie nachgeschickt). Soll: Das Zeitfenster ist `doppeltipp_ms` (Standard 550 ms), mindestens 250 ms. Die Logik ist eine reine Zustandsmaschine (`Doppeltipp`) mit den Zuständen „letzter Tipp“ und „tot bis“:
 1. Ist die Totzeit nicht abgelaufen, wird der Tipp verschluckt (Entscheid Schlucken).
 2. Läuft eine Aufnahme oder liegt der vorige Tipp höchstens ein Zeitfenster zurück, löst der Tipp aus (Entscheid Ausloesen): Der letzte Tipp wird gelöscht, die Totzeit beginnt.
 3. Sonst wird der Tipp zurückgehalten (Entscheid Zurueckhalten mit laufender Nummer). Nach einem Zeitfenster schickt ein Faden die Taste als normalen Anschlag nach, falls die Nummer noch die letzte ist und kein zweiter Tipp kam. Ein ausgelöster Doppeltipp schickt nichts nach.
@@ -346,3 +346,10 @@ S-06 Ressourcen. Soll: `ressourcen/` enthält `logo.png` (256 × 256), `menuelei
 - `src/fenster/mod.rs`: Das Programmfenster mit Seitenleiste, Seitenwechsel und Klickverarbeitung.
 - `src/fenster/bausteine.rs`: Gezeichnete Fläche mit Linien und Farbe, Schriften, Farben und Textfelder.
 - `src/fenster/seiten.rs`: Die drei Seiten Diktate, Einstellungen und Wörterbuch.
+
+
+F-30 Mikrofonwahl (1.2.0). Soll: Einstellung `mikrofon` (leer = automatisch). Automatisch: zuerst Mikrofone, die weder Bluetooth (Namensliste in `src/kern/geraete.rs`) noch der Klinkeneingang sind, dann das Standardgerät, dann der Rest; der Klinkeneingang („Externes Mikrofon“) nur auf ausdrückliche Wahl, weil der Mac mini nicht meldet, ob etwas steckt. Menü: Einträge „Mikrofon: …“; Fenster: Auswahlfeld „Mikrofon“. Prüfweg: `cargo test standardmikrofon_zuerst_virtuelle_nie`. Stand: erfüllt, `src/kern/aufnahme.rs`.
+
+F-31 Einstellung „Zum Beenden doppelt tippen“ (`beenden_doppelt`, Standard aus). Menü und Fenster. Prüfweg: `cargo test einfaches_beenden_ein_tipp doppeltes_beenden_braucht_zwei_tipps`.
+
+F-32 Linksklick aufs Menüleistensymbol startet und beendet das Diktat; Rechtsklick öffnet das Menü. Stand: erfüllt, `src/anzeige.rs` (`symbol_gedrueckt`).

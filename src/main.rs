@@ -81,6 +81,8 @@ fn main() {
     }
     bildschirm::art_setzen(&werte.anzeige);
     let taste = aktuelle_taste(&werte);
+    tasten::ausloeser::BEENDEN_DOPPELT.store(werte.beenden_doppelt, std::sync::atomic::Ordering::SeqCst);
+    kern::aufnahme::mikrofon_waehlen(Some(werte.mikrofon.clone()));
     let ablauf = ablauf::Ablauf::neu(werte.clone());
 
     let a = ablauf.clone();
@@ -105,7 +107,7 @@ fn main() {
         },
     );
     protokoll(&format!(
-        "Start 1.1, Taste {} (Code {taste}), Tastatur {}",
+        "Start 1.2, Taste {} (Code {taste}), Tastatur {}",
         tasten::tasten_name(taste),
         if abgriff { "wird gelesen" } else { "ohne Freigabe" }
     ));
@@ -159,6 +161,9 @@ fn main() {
                 freigabe: tasten::freigabe(),
                 modell_fehlt: !modell::vorhanden(),
                 unfertig: ablage::unfertige(laufende.as_deref()).first().map(ablage::kurz),
+                beenden_doppelt: w.beenden_doppelt,
+                mikrofone: kern::aufnahme::mikrofon_namen(),
+                mikrofon: w.mikrofon,
             }
         },
         move |aktion| match aktion {
@@ -170,6 +175,18 @@ fn main() {
             Aktion::Einfuegen => {
                 let mut w = fuer_aktion.einstellungen.lock().unwrap();
                 w.einfuegen = !w.einfuegen;
+                daten::speichern(&w);
+            }
+            Aktion::BeendenDoppelt => {
+                let mut w = fuer_aktion.einstellungen.lock().unwrap();
+                w.beenden_doppelt = !w.beenden_doppelt;
+                tasten::ausloeser::BEENDEN_DOPPELT.store(w.beenden_doppelt, std::sync::atomic::Ordering::SeqCst);
+                daten::speichern(&w);
+            }
+            Aktion::Mikrofon(i) => {
+                let mut w = fuer_aktion.einstellungen.lock().unwrap();
+                w.mikrofon = if i == 0 { String::new() } else { kern::aufnahme::mikrofon_namen().get(i - 1).cloned().unwrap_or_default() };
+                kern::aufnahme::mikrofon_waehlen(Some(w.mikrofon.clone()));
                 daten::speichern(&w);
             }
             Aktion::Ton => {

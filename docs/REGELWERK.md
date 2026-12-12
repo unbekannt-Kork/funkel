@@ -32,7 +32,7 @@ R-12 Ein Wächter prüft alle 5 Sekunden, ob die Tastaturanbindung lebt, und hä
 
 ## 3. Bedienung
 
-R-13 Zweimal die Taste tippen startet ein Diktat. Zweimal tippen beendet es ebenfalls; ein einzelner Tipp löst nie aus (Entscheidung Louis 12.12.2026, sonst schaltet die Funktionstaste das Mikrofon um). Ein Klick auf das Menüleistensymbol beendet eine laufende Aufnahme (Notausgang). Grund: Das ist die ganze Bedienung; sie muss in jedem Textfeld jedes Programms gleich funktionieren.
+R-13 Zweimal die Taste tippen startet ein Diktat. Beenden: Standard ist ein einzelner Tipp (Einstellung „Zum Beenden doppelt tippen“, Standard aus, Louis 12.12.2026). Ist sie an, beendet erst der Doppeltipp. Linksklick auf das Menüleistensymbol startet und beendet; Rechtsklick öffnet das Menü mit „Funkel öffnen“. Ein Klick auf das Menüleistensymbol beendet eine laufende Aufnahme (Notausgang). Grund: Das ist die ganze Bedienung; sie muss in jedem Textfeld jedes Programms gleich funktionieren.
 
 R-14 Die Standardtaste ist die Taste unter Escape. Funkel liest ihr Zeichen aus dem Tastaturlayout (`^` auf deutschen, `` ` `` auf US-Tastaturen). Eine andere Taste ist wählbar. Grund: Die Bauart, die macOS meldet, war falsch (08.11.2026).
 

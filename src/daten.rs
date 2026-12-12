@@ -22,11 +22,15 @@ pub struct Einstellungen {
     pub ton: bool,
     /// `beides`, `rahmen`, `feld` oder `nichts`: was beim Diktat zu sehen ist
     pub anzeige: String,
+    /// Zum Beenden doppelt tippen (sonst genügt ein Tipp)
+    pub beenden_doppelt: bool,
+    /// Gewähltes Mikrofon; leer = automatisch (Bluetooth zuletzt)
+    pub mikrofon: String,
 }
 
 impl Default for Einstellungen {
     fn default() -> Self {
-        Self { taste: None, einfuegen: true, sprache: "auto".into(), doppeltipp_ms: 800, aufbewahren_tage: 7, ton: true, anzeige: "beides".into() }
+        Self { taste: None, einfuegen: true, sprache: "auto".into(), doppeltipp_ms: 800, aufbewahren_tage: 7, ton: true, anzeige: "beides".into(), beenden_doppelt: false, mikrofon: String::new() }
     }
 }
 
