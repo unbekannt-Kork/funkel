@@ -115,7 +115,8 @@ extern "C" fn wert_rueckruf(_kontext: *mut c_void, _ergebnis: i32, _sender: *mut
 pub fn starten(rueckruf: Rueckruf) -> bool {
     RUECKRUF.store(rueckruf as usize, Ordering::SeqCst);
     unsafe {
-        match IOHIDCheckAccess(EINGABEUEBERWACHUNG) {
+        let stand = IOHIDCheckAccess(EINGABEUEBERWACHUNG);
+        match stand {
             ERTEILT => {}
             NOCH_NICHT_GEFRAGT => {
                 IOHIDRequestAccess(EINGABEUEBERWACHUNG);
@@ -130,8 +131,10 @@ pub fn starten(rueckruf: Rueckruf) -> bool {
             IOHIDManagerSetDeviceMatching(m, std::ptr::null());
             IOHIDManagerRegisterInputValueCallback(m, wert_rueckruf, std::ptr::null_mut());
             IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
-            if IOHIDManagerOpen(m, 0) != 0 {
-                crate::daten::protokoll("Hardware-Tastatur: Zugriff verweigert");
+            let r = IOHIDManagerOpen(m, 0);
+            if r != 0 {
+                crate::daten::protokoll(&format!("Hardware-Tastatur: Zugriff verweigert (Code {r:#x}), frage erneut an"));
+                IOHIDRequestAccess(EINGABEUEBERWACHUNG);
                 return;
             }
             crate::daten::protokoll("Hardware-Tastatur wird mitgelesen (für gesperrte Eingabe)");

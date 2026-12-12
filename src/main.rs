@@ -104,7 +104,7 @@ fn main() {
         },
     );
     protokoll(&format!(
-        "Start 1.0, Taste {} (Code {taste}), Tastatur {}",
+        "Start 1.1, Taste {} (Code {taste}), Tastatur {}",
         tasten::tasten_name(taste),
         if abgriff { "wird gelesen" } else { "ohne Freigabe" }
     ));
