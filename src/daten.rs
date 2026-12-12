@@ -20,11 +20,13 @@ pub struct Einstellungen {
     pub aufbewahren_tage: u32,
     /// Kleiner Ton, wenn der Text fertig ist
     pub ton: bool,
+    /// `beides`, `rahmen`, `feld` oder `nichts`: was beim Diktat zu sehen ist
+    pub anzeige: String,
 }
 
 impl Default for Einstellungen {
     fn default() -> Self {
-        Self { taste: None, einfuegen: true, sprache: "auto".into(), doppeltipp_ms: 550, aufbewahren_tage: 7, ton: true }
+        Self { taste: None, einfuegen: true, sprache: "auto".into(), doppeltipp_ms: 550, aufbewahren_tage: 7, ton: true, anzeige: "beides".into() }
     }
 }
 

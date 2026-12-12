@@ -9,12 +9,11 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, AnyThread, MainThreadOnly};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSBackingStoreType, NSColor, NSControlStateValueOn, NSFont,
-    NSImage, NSMenu, NSMenuDelegate, NSMenuItem, NSPanel, NSScreen, NSStatusBar, NSStatusItem, NSTextAlignment,
-    NSTextField, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSColor, NSControlStateValueOn,
+    NSImage, NSMenu, NSMenuDelegate, NSMenuItem, NSStatusBar, NSStatusItem,
 };
 use objc2_foundation::{
-    ns_string, MainThreadMarker, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    ns_string, MainThreadMarker, NSObject, NSObjectProtocol, NSSize, NSString,
 };
 
 /// Was die Anzeige gerade zeigt
@@ -155,8 +154,6 @@ struct Oberflaeche {
     menue: Retained<NSMenu>,
     /// Der Menüpunkt-Empfänger; das Menü hält ihn nur schwach
     _menue: Retained<Menue>,
-    feld: Retained<NSTextField>,
-    tafel: Retained<NSPanel>,
 }
 
 thread_local! {
@@ -233,37 +230,7 @@ pub fn aufbauen(mtm: MainThreadMarker) {
         knopf.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp);
     }
 
-    let feld = NSTextField::labelWithString(ns_string!(""), mtm);
-    feld.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(15.0, 0.3)));
-    feld.setTextColor(Some(&NSColor::whiteColor()));
-    feld.setAlignment(NSTextAlignment::Center);
-    feld.setDrawsBackground(true);
-    feld.setBackgroundColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(0.07, 0.07, 0.09, 0.92)));
-
-    let tafel = {
-        NSPanel::initWithContentRect_styleMask_backing_defer(
-            NSPanel::alloc(mtm),
-            NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(220.0, 34.0)),
-            NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
-            NSBackingStoreType::Buffered,
-            false,
-        )
-    };
-    unsafe { tafel.setReleasedWhenClosed(false) };
-    tafel.setLevel(101); // über der Menüleiste
-    tafel.setCollectionBehavior(
-        NSWindowCollectionBehavior::CanJoinAllSpaces
-            | NSWindowCollectionBehavior::Stationary
-            | NSWindowCollectionBehavior::FullScreenAuxiliary
-            | NSWindowCollectionBehavior::IgnoresCycle,
-    );
-    tafel.setIgnoresMouseEvents(true);
-    tafel.setOpaque(false);
-    tafel.setHasShadow(false);
-    tafel.setBackgroundColor(Some(&NSColor::clearColor()));
-    tafel.setContentView(Some(&feld));
-
-    UI.with(|u| *u.borrow_mut() = Some(Oberflaeche { symbol, menue, _menue: menue_objekt, feld, tafel }));
+    UI.with(|u| *u.borrow_mut() = Some(Oberflaeche { symbol, menue, _menue: menue_objekt }));
     zeichnen(mtm, &Zeigt::Bereit);
 }
 
@@ -271,7 +238,7 @@ fn zeichnen(mtm: MainThreadMarker, z: &Zeigt) {
     UI.with(|u| {
         let u = u.borrow();
         let Some(ui) = u.as_ref() else { return };
-        let (symbol, tafel_text, rot) = match z {
+        let (symbol, _tafel_text, rot) = match z {
             Zeigt::Bereit => ("mic", None, false),
             Zeigt::Hoert { sekunden, pegel } => {
                 let stufen = ["▁", "▂", "▃", "▄", "▅", "▆", "▇"];
@@ -296,28 +263,8 @@ fn zeichnen(mtm: MainThreadMarker, z: &Zeigt) {
             let farbe = if matches!(z, Zeigt::Hoert { .. }) || rot { Some(NSColor::systemRedColor()) } else { None };
             knopf.setContentTintColor(farbe.as_deref());
         }
-        match tafel_text {
-            None => ui.tafel.orderOut(None),
-            Some(t) => {
-                ui.feld.setStringValue(&NSString::from_str(&t));
-                let grund = if rot {
-                    NSColor::colorWithSRGBRed_green_blue_alpha(0.55, 0.08, 0.08, 0.95)
-                } else {
-                    NSColor::colorWithSRGBRed_green_blue_alpha(0.07, 0.07, 0.09, 0.92)
-                };
-                ui.feld.setBackgroundColor(Some(&grund));
-                ui.feld.sizeToFit();
-                let breite = (ui.feld.frame().size.width + 36.0).max(150.0);
-                let hoehe = 34.0;
-                let rahmen = NSScreen::mainScreen(mtm).map(|s| s.visibleFrame()).unwrap_or(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1440.0, 900.0)));
-                let x = rahmen.origin.x + (rahmen.size.width - breite) / 2.0;
-                let y = rahmen.origin.y + 48.0;
-                ui.tafel.setFrame_display(NSRect::new(NSPoint::new(x, y), NSSize::new(breite, hoehe)), true);
-                ui.feld.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(breite, hoehe)));
-                ui.tafel.orderFrontRegardless();
-            }
-        }
     });
+    crate::bildschirm::zeigen(mtm, z);
 }
 
 /// Das Funkel-Zeichen aus dem Programmpaket (einfarbige Vorlage, passt sich hell und dunkel an).

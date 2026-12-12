@@ -53,3 +53,7 @@
 | 11.12.2026 | Einstellungen und Aufnahmen bleiben an den alten Orten und im alten Format | Louis' Taste, Sprache und Aufnahmen gehen beim Wechsel nicht verloren |
 
 | 11.12.2026 | Eigenes Fenster in AppKit im CRM-Look (hell, Archivo, Linien, Markenlila #24205f); neues Zeichen: Schallbalken, aus dem höchsten steigt ein Funke, weiß auf Markenlila (`scripts/logo.py`) | Louis: «komplett neue Funkel App … schick im CRM Design», «komplett neues Logo» |
+| 12.12.2026 | Rand und Feld des Vorgängers nativ nachgebaut (Core-Animation-Ebenen, je Bildschirm ein Fenster), Maske als Neun-Teile-Bild aus vier Ecken | Louis: 1.0 sah anders aus als 0.3.x (Rahmen außen, Feld in der Mitte); ohne WebView, Speicher bleibt klein |
+| 12.12.2026 | Während der Aufnahme hält Funkel das System wach (NSActivity UserInitiated) | lange Aufnahmen sollen weiterlaufen, auch wenn der Mac untätig ist |
+| 12.12.2026 | Mikrofon-Freigabe beim Start erfragen und Status ins Protokoll | Nachfrage soll nicht mitten im Diktat kommen; Signatur ist fest, Freigabe bleibt |
+| 12.12.2026 | Neues Zeichen: Anzeigefeld mit rotem Punkt und grünem Haken im Farbrand | trägt Rand und Aufnahme-zu-Text, bleibt bei 16 px lesbar; Entwürfe in `ressourcen/` Skript |

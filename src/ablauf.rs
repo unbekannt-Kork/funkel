@@ -10,7 +10,7 @@ use crate::daten::{self, protokoll, Einstellungen};
 use crate::kern::aufnahme::{self, Aufnahme};
 use crate::kern::erkennung::{self, Abschnitt, Erkenner};
 use crate::kern::mitlauf::{Mitlauf, Vorab};
-use crate::kern::{ablage, modell};
+use crate::kern::{ablage, mikrofon, modell};
 use crate::tasten;
 
 /// Kürzer ist ein versehentlicher Doppeltipp, kein Diktat
@@ -36,6 +36,8 @@ pub struct Ablauf {
     pub laeuft: Arc<AtomicBool>,
     pub einstellungen: Mutex<Einstellungen>,
     gestoppt: Mutex<Option<Instant>>,
+    /// Hält den Mac wach, solange aufgenommen wird
+    wach: Mutex<Option<mikrofon::Wachhalter>>,
 }
 
 impl Ablauf {
@@ -48,6 +50,7 @@ impl Ablauf {
             laeuft: Arc::new(AtomicBool::new(false)),
             einstellungen: Mutex::new(werte),
             gestoppt: Mutex::new(None),
+            wach: Mutex::new(None),
         })
     }
 
@@ -69,6 +72,7 @@ impl Ablauf {
                 *self.aufnahme.lock().unwrap() = Some((a, Instant::now()));
                 *self.phase.lock().unwrap() = Phase::Hoert;
                 self.laeuft.store(true, Ordering::SeqCst);
+                *self.wach.lock().unwrap() = mikrofon::Wachhalter::neu("Funkel nimmt auf");
                 protokoll("Aufnahme gestartet");
                 let ich = self.clone();
                 std::thread::spawn(move || ich.anzeige_laufen_lassen());
@@ -236,6 +240,7 @@ impl Ablauf {
     }
 
     fn zurueck(&self) {
+        *self.wach.lock().unwrap() = None;
         *self.phase.lock().unwrap() = Phase::Bereit;
         self.laeuft.store(false, Ordering::SeqCst);
     }

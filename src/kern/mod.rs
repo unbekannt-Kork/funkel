@@ -4,3 +4,4 @@ pub mod aufnahme;
 pub mod erkennung;
 pub mod mitlauf;
 pub mod modell;
+pub mod mikrofon;

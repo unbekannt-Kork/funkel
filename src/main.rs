@@ -1,6 +1,7 @@
 //! Funkel: zweimal tippen, sprechen, einmal tippen, der Text ist da. Offline.
 mod ablauf;
 mod anzeige;
+mod bildschirm;
 mod daten;
 mod fenster;
 mod kern;
@@ -34,7 +35,40 @@ fn in_finder_zeigen(pfad: &std::path::Path) {
     let _ = std::process::Command::new("open").arg(pfad).spawn();
 }
 
+/// Nur zum Ansehen: zeigt alle Zustände der Anzeige nacheinander, ohne Taste und ohne Mikrofon.
+fn vorschau(mtm: MainThreadMarker) {
+    bildschirm::art_setzen("beides");
+    anzeige::aufbauen(mtm);
+    bildschirm::vorschau_grund(mtm);
+    std::thread::spawn(|| {
+        let warte = |s: f32| std::thread::sleep(Duration::from_secs_f32(s));
+        warte(1.0);
+        for i in 0..50u32 {
+            let s = i / 5;
+            anzeige::melden(Zeigt::Hoert { sekunden: s, pegel: if i % 10 < 5 { 0.2 } else { 0.8 } });
+            warte(0.2);
+        }
+        anzeige::melden(Zeigt::Stumm);
+        warte(2.0);
+        anzeige::melden(Zeigt::Erkennt);
+        warte(3.0);
+        anzeige::melden(Zeigt::Fertig);
+        warte(2.0);
+        anzeige::melden(Zeigt::Fehler("Nichts gehört. Mikrofon stumm oder AirPods an anderem Gerät?".into()));
+        warte(3.0);
+        anzeige::melden(Zeigt::Bereit);
+        warte(1.5);
+        anzeige::beenden();
+    });
+    anzeige::laufen(mtm);
+}
+
 fn main() {
+    if std::env::var_os("FUNKEL_VORSCHAU").is_some() {
+        if let Some(mtm) = MainThreadMarker::new() {
+            return vorschau(mtm);
+        }
+    }
     if !einzeln() {
         eprintln!("Funkel läuft schon.");
         return;
@@ -45,6 +79,7 @@ fn main() {
     if weg > 0 {
         protokoll(&format!("{weg} alte Aufnahme(n) nach {} Tagen gelöscht", werte.aufbewahren_tage));
     }
+    bildschirm::art_setzen(&werte.anzeige);
     let taste = aktuelle_taste(&werte);
     let ablauf = ablauf::Ablauf::neu(werte.clone());
 
@@ -76,6 +111,9 @@ fn main() {
     if !abgriff {
         tasten::freigabe_anfragen();
     }
+
+    protokoll(&format!("Mikrofon: {}", kern::mikrofon::status_text()));
+    kern::mikrofon::freigabe_anfragen();
 
     // Modell im Hintergrund laden, damit das erste Diktat nicht wartet
     if modell::vorhanden() {
