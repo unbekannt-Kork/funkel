@@ -131,11 +131,19 @@ pub fn starten(rueckruf: Rueckruf) -> bool {
             IOHIDManagerSetDeviceMatching(m, std::ptr::null());
             IOHIDManagerRegisterInputValueCallback(m, wert_rueckruf, std::ptr::null_mut());
             IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
-            let r = IOHIDManagerOpen(m, 0);
-            if r != 0 {
-                crate::daten::protokoll(&format!("Hardware-Tastatur: Zugriff verweigert (Code {r:#x}), frage erneut an"));
-                IOHIDRequestAccess(EINGABEUEBERWACHUNG);
-                return;
+            // Öffnen kann kurz nach dem Start oder nach einer neuen Freigabe scheitern: weiter versuchen
+            let mut versuche = 0u32;
+            loop {
+                let r = IOHIDManagerOpen(m, 0);
+                if r == 0 {
+                    break;
+                }
+                if versuche.is_multiple_of(12) {
+                    crate::daten::protokoll(&format!("Hardware-Tastatur: Öffnen scheitert (Code {r:#x}), neuer Versuch jede Sekunde, später alle 5 s"));
+                    IOHIDRequestAccess(EINGABEUEBERWACHUNG);
+                }
+                versuche += 1;
+                std::thread::sleep(std::time::Duration::from_secs(if versuche < 10 { 1 } else { 5 }));
             }
             crate::daten::protokoll("Hardware-Tastatur wird mitgelesen (für gesperrte Eingabe)");
             CFRunLoopRun();
