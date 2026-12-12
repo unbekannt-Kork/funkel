@@ -116,10 +116,50 @@ fn zeichen_von(code: u16) -> Option<char> {
     }
 }
 
+/// Ob die Auslösetaste auf dem Layout eine tote Taste ist (wie `^` auf deutschen Tastaturen).
+/// Gepackt: Taste in den oberen Bits, tot = 1 im untersten Bit; u64::MAX = unbekannt.
+static TOT_CACHE: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// Merkt, ob diese Taste tot ist. Muss im Hauptfaden laufen (Tastaturlayout-Abfrage).
+pub fn tot_merken(code: u32) {
+    let tot = unsafe {
+        let quelle = TISCopyCurrentKeyboardLayoutInputSource();
+        if quelle.is_null() {
+            false
+        } else {
+            let daten = TISGetInputSourceProperty(quelle, kTISPropertyUnicodeKeyLayoutData);
+            let mut tot = 0u32;
+            if !daten.is_null() {
+                let (mut laenge, mut puffer) = (0usize, [0u16; 4]);
+                let s = UCKeyTranslate(CFDataGetBytePtr(daten), code as u16, 0, 0, LMGetKbdType() as u32, 0, &mut tot, 4, &mut laenge, puffer.as_mut_ptr());
+                if s != 0 {
+                    tot = 0;
+                }
+            }
+            CFRelease(quelle);
+            tot != 0
+        }
+    };
+    TOT_CACHE.store(((code as u64) << 1) | tot as u64, Ordering::SeqCst);
+}
+
+/// Aus dem Merker; ohne Merker für diese Taste gilt: Code 10 ist tot (deutsches Layout).
+pub fn ist_tot(code: u32) -> bool {
+    let v = TOT_CACHE.load(Ordering::SeqCst);
+    if v != u64::MAX && (v >> 1) as u32 == code {
+        v & 1 == 1
+    } else {
+        code == 10
+    }
+}
+
 static TAP: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 static RUECKRUF: AtomicUsize = AtomicUsize::new(0);
 /// Wann der Abgriff zuletzt einen Anschlag gesehen hat, in ms seit `uhr()`
 static GESEHEN_MS: AtomicU64 = AtomicU64::new(0);
+/// Welche Taste der Abgriff zuletzt sah und wann (für den Vergleich mit dem Hardware-Mitlesen)
+static SAH_CODE: AtomicU64 = AtomicU64::new(u64::MAX);
+static SAH_MS: AtomicU64 = AtomicU64::new(0);
 /// Welche Zusatztasten zuletzt wirklich gedrückt wurden (aus den Wechseln selbst
 /// mitgezählt). Der Systemzustand taugt nicht: er übernimmt das bloße Merkmal
 /// eines künstlichen Anschlags, als wäre die Taste gedrückt.
@@ -146,6 +186,8 @@ extern "C" fn tap_rueckruf(_proxy: *mut c_void, typ: u32, event: CGEventRef, _us
         }
         if typ == kCGEventKeyDown {
             GESEHEN_MS.store(uhr(), Ordering::SeqCst);
+            SAH_CODE.store(CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode) as u64, Ordering::SeqCst);
+            SAH_MS.store(uhr(), Ordering::SeqCst);
         }
         if typ != kCGEventKeyDown || CGEventGetIntegerValueField(event, kCGEventSourceUserData) == EIGEN {
             return event;
@@ -164,6 +206,11 @@ extern "C" fn tap_rueckruf(_proxy: *mut c_void, typ: u32, event: CGEventRef, _us
             event
         }
     }
+}
+
+/// Hat der Abgriff diesen Anschlag eben selbst gesehen? Dann braucht es das Hardware-Mitlesen nicht.
+pub fn abgriff_sah(code: u32) -> bool {
+    SAH_CODE.load(Ordering::SeqCst) == code as u64 && uhr().saturating_sub(SAH_MS.load(Ordering::SeqCst)) < 250
 }
 
 pub fn abgriff_starten(rueckruf: Rueckruf) -> bool {

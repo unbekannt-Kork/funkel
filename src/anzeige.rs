@@ -234,7 +234,12 @@ pub fn aufbauen(mtm: MainThreadMarker) {
     zeichnen(mtm, &Zeigt::Bereit);
 }
 
+/// Läuft gerade eine Aufnahme? Dann beendet ein Klick auf das Menüleisten-Symbol sie
+/// (Notausgang, falls die Taste nie ankommt).
+static AUFNAHME_ZEIGT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn zeichnen(mtm: MainThreadMarker, z: &Zeigt) {
+    AUFNAHME_ZEIGT.store(matches!(z, Zeigt::Hoert { .. } | Zeigt::Stumm), std::sync::atomic::Ordering::SeqCst);
     UI.with(|u| {
         let u = u.borrow();
         let Some(ui) = u.as_ref() else { return };
@@ -282,6 +287,11 @@ fn symbol_gedrueckt(mtm: MainThreadMarker) {
         .currentEvent()
         .is_some_and(|e| matches!(e.r#type(), NSEventType::RightMouseUp | NSEventType::RightMouseDown));
     if !rechts {
+        if AUFNAHME_ZEIGT.load(std::sync::atomic::Ordering::SeqCst) {
+            if let Some(an) = ANSCHLUSS.get() {
+                return (an.aktion)(Aktion::Umschalten);
+            }
+        }
         return crate::fenster::oeffnen(mtm);
     }
     UI.with(|u| {

@@ -57,3 +57,10 @@
 | 12.12.2026 | Während der Aufnahme hält Funkel das System wach (NSActivity UserInitiated) | lange Aufnahmen sollen weiterlaufen, auch wenn der Mac untätig ist |
 | 12.12.2026 | Mikrofon-Freigabe beim Start erfragen und Status ins Protokoll | Nachfrage soll nicht mitten im Diktat kommen; Signatur ist fest, Freigabe bleibt |
 | 12.12.2026 | Neues Zeichen: Anzeigefeld mit rotem Punkt und grünem Haken im Farbrand | trägt Rand und Aufnahme-zu-Text, bleibt bei 16 px lesbar; Entwürfe in `ressourcen/` Skript |
+
+## 12.12.2026, Funkel 1.1.1: Zuverlässigkeit
+- Farbrand etwa 50 Prozent dicker (breit 17, schmal 11 Punkte), grüne Kante 8 Punkte. Grund: Louis wollte ihn dicker, sonst unverändert.
+- Hardware-Pfad (IOHID) springt jetzt immer ein, wenn der Abgriff die Taste nicht binnen 30 ms gesehen hat (gesperrte Eingabe, tauber oder abgeschalteter Abgriff), nicht nur bei gesperrter Eingabe. Grund: Louis hat die gesperrte Eingabe ständig und „er hört nicht“ ist wiederkehrender Fehler.
+- Beim Hardware-Pfad räumen Rücktasten das ungeschluckte Zeichen weg (tote Taste `^`: 1, normale Taste: 2 beim Start, 1 beim Stopp). Grund: sonst stünden `^^` im Text.
+- Klick auf das Menüleisten-Symbol beendet eine laufende Aufnahme (Notausgang).
+- Beim Start werden unfertige Aufnahmen (Absturz, Neustart, Stromausfall, mindestens 2 s) automatisch erkannt und im Verlauf abgelegt, ohne Einfügen und ohne die Zwischenablage zu ändern.

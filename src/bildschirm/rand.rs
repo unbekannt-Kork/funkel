@@ -15,8 +15,8 @@ use super::hilfen::{als_objekt, durchlaufen, hex, pendeln, rechteck, sanft};
 /// Ein Radius für Farbrand und grüne Kante, damit das Band rundum gleich dick ist
 pub const RADIUS: f64 = 28.0;
 /// Sichtbare Breite und Weichzeichner in Punkten: kurz breit, dann schmal
-const SCHMAL: (f64, f64) = (7.0, 12.0);
-const BREIT: (f64, f64) = (11.0, 18.0);
+const SCHMAL: (f64, f64) = (11.0, 14.0);
+const BREIT: (f64, f64) = (17.0, 20.0);
 pub const GRUEN: u32 = 0x3fbf7f;
 
 /// Das Maskenbild: ein Rechteck mit rundem Rand, dessen Band nach innen weich ausläuft.
@@ -127,11 +127,11 @@ impl Rand {
         let breit = band(BREIT);
         let schmal = band(SCHMAL);
         schmal.setOpacity(0.0);
-        // Grüne Kante: dieselbe Form wie der Farbrand, 6 Punkte dick
+        // Grüne Kante: dieselbe Form wie der Farbrand, 8 Punkte dick
         let kante = CALayer::new();
         kante.setFrame(rechteck(0.0, 0.0, breite, hoehe));
         kante.setCornerRadius(RADIUS as CGFloat);
-        kante.setBorderWidth(6.0);
+        kante.setBorderWidth(8.0);
         kante.setBorderColor(Some(&hex(GRUEN, 1.0)));
         kante.setOpacity(0.0);
         Self { wurzel, schmal, breit, warm, kante, stufe_schmal: false }

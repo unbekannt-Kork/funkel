@@ -38,6 +38,8 @@ pub struct Ablauf {
     gestoppt: Mutex<Option<Instant>>,
     /// Hält den Mac wach, solange aufgenommen wird
     wach: Mutex<Option<mikrofon::Wachhalter>>,
+    /// Rettung nach Absturz: Text nur ablegen, nichts einfügen und die Zwischenablage nicht anfassen
+    still: AtomicBool,
 }
 
 impl Ablauf {
@@ -50,6 +52,7 @@ impl Ablauf {
             laeuft: Arc::new(AtomicBool::new(false)),
             einstellungen: Mutex::new(werte),
             gestoppt: Mutex::new(None),
+            still: AtomicBool::new(false),
             wach: Mutex::new(None),
         })
     }
@@ -147,6 +150,36 @@ impl Ablauf {
         std::thread::spawn(move || ich.erkennen(ton, Vorab::default(), &pfad));
     }
 
+    /// Liegengebliebene Aufnahmen (Absturz, Neustart, Stromausfall) ohne Zutun erkennen und im
+    /// Verlauf ablegen. Einfügen und Zwischenablage bleiben unberührt, die Aufnahme kann Stunden alt sein.
+    pub fn retten(self: &Arc<Self>) {
+        let ich = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            let mut versucht: Vec<String> = Vec::new();
+            for _ in 0..20 {
+                let offen = ablage::unfertige(ich.laufende().as_deref());
+                let Some(e) = offen.into_iter().filter(|e| e.sekunden >= 2).find(|e| !versucht.contains(&e.pfad)) else { return };
+                // Läuft gerade etwas anderes, später wieder versuchen
+                let mut gewartet = 0;
+                while *ich.phase.lock().unwrap() != Phase::Bereit && gewartet < 600 {
+                    std::thread::sleep(Duration::from_secs(1));
+                    gewartet += 1;
+                }
+                versucht.push(e.pfad.clone());
+                protokoll(&format!("Rettung: unfertige Aufnahme von {} wird erkannt", ablage::kurz(&e)));
+                ich.still.store(true, Ordering::SeqCst);
+                ich.wiederherstellen(PathBuf::from(&e.pfad));
+                // wiederherstellen kehrt sofort zurück; auf das Ende warten
+                std::thread::sleep(Duration::from_secs(1));
+                while *ich.phase.lock().unwrap() == Phase::Erkennt {
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+                ich.still.store(false, Ordering::SeqCst);
+            }
+        });
+    }
+
     /// `vorab` ist schon während der Aufnahme erkannt: nur der Rest bleibt.
     fn erkennen(self: &Arc<Self>, ton: Vec<f32>, vorab: Vorab, pfad: &Path) {
         let sekunden = ton.len() as f32 / aufnahme::RATE as f32;
@@ -211,6 +244,18 @@ impl Ablauf {
         // Nur für Prüfläufe: FUNKEL_PROBE=/pfad schreibt den Text zusätzlich dorthin
         if let Some(probe) = std::env::var_os("FUNKEL_PROBE") {
             let _ = std::fs::write(probe, &text);
+        }
+        let still = self.still.load(Ordering::SeqCst);
+        if still {
+            protokoll(&format!("Gerettet: {}", pfad.display()));
+            anzeige::melden(Zeigt::Hinweis("Aufnahme gerettet, im Verlauf".into()));
+            crate::fenster::verlauf_neu();
+            self.zurueck();
+            std::thread::sleep(Duration::from_secs(3));
+            if *self.phase.lock().unwrap() == Phase::Bereit {
+                anzeige::melden(Zeigt::Bereit);
+            }
+            return;
         }
         if let Err(e) = arboard::Clipboard::new().and_then(|mut c| c.set_text(text)) {
             return self.fehler(&format!("Zwischenablage: {e}"));

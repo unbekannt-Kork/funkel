@@ -85,6 +85,7 @@ fn main() {
 
     let a = ablauf.clone();
     let b = ablauf.clone();
+    tasten::tot_merken(taste);
     let abgriff = tasten::ausloeser::starten(
         taste,
         werte.doppeltipp_ms,
@@ -230,6 +231,7 @@ fn main() {
     );
     fenster::schriften_laden();
     anzeige::aufbauen(mtm);
+    ablauf.retten();
     let _: Arc<ablauf::Ablauf> = ablauf;
     // Für Prüfläufe: Fenster gleich beim Start öffnen
     if std::env::var_os("FUNKEL_FENSTER").is_some() {

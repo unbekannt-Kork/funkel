@@ -5,7 +5,7 @@ mod mac;
 mod zusatz;
 
 pub use mac::{
-    abgriff_taub, abgriff_wach_halten, einfuegen, freigabe, freigabe_anfragen, freigabe_oeffnen, standard_taste,
+    abgriff_taub, abgriff_wach_halten, tot_merken, einfuegen, freigabe, freigabe_anfragen, freigabe_oeffnen, standard_taste,
     tasten_name, ton_fertig,
 };
 

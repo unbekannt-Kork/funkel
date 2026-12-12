@@ -71,11 +71,6 @@ extern "C" {
     static kCFRunLoopCommonModes: *const c_void;
 }
 
-#[link(name = "Carbon", kind = "framework")]
-extern "C" {
-    fn IsSecureEventInputEnabled() -> bool;
-}
-
 const SEITE_TASTATUR: u32 = 7;
 const EINGABEUEBERWACHUNG: u32 = 1; // kIOHIDRequestTypeListenEvent
 const ERTEILT: u32 = 0; // kIOHIDAccessTypeGranted
@@ -97,12 +92,17 @@ extern "C" fn wert_rueckruf(_kontext: *mut c_void, _ergebnis: i32, _sender: *mut
             if unten { ZUSATZ.fetch_or(bit, Ordering::SeqCst) } else { ZUSATZ.fetch_and(!bit, Ordering::SeqCst) };
             return;
         }
-        // Nur einspringen, wenn der normale Abgriff blind ist. Sonst sieht er die Taste selbst.
-        if !unten || !IsSecureEventInputEnabled() {
+        if !unten {
             return;
         }
         let (Some(code), f) = (tastencode(nutzung), RUECKRUF.load(Ordering::SeqCst)) else { return };
         if f == 0 {
+            return;
+        }
+        // Nur einspringen, wenn der normale Abgriff blind ist (gesperrte Eingabe, abgeschalteter
+        // oder hängender Abgriff). Sonst sieht er die Taste selbst und kann sie verschlucken.
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        if super::mac::abgriff_sah(code) {
             return;
         }
         let f: Rueckruf = std::mem::transmute(f);

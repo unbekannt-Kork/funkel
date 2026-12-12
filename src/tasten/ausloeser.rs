@@ -136,10 +136,17 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
     if code != a.taste || mit_zusatztaste || gehalten {
         return false;
     }
-    let entscheid = a.logik.tipp(Instant::now(), rueck.laeuft.load(Ordering::SeqCst));
+    let laeuft = rueck.laeuft.load(Ordering::SeqCst);
+    let entscheid = a.logik.tipp(Instant::now(), laeuft);
     let fenster = a.logik.fenster;
     let taste = a.taste;
     drop(a);
+    if schon_getippt {
+        let n = zu_loeschen(&entscheid, laeuft, plattform::ist_tot(taste));
+        if n > 0 {
+            std::thread::spawn(move || zeichen_zurueck(n));
+        }
+    }
     match entscheid {
         Entscheid::Schlucken => true,
         Entscheid::Ausloesen => {
@@ -157,6 +164,26 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
             });
             true
         }
+    }
+}
+
+/// Bei gesperrter Eingabe konnte der Tipp nicht verschluckt werden, das Zeichen steht schon im
+/// Text (oder ist als Akzent vorgemerkt). So viele Rücktasten räumen es wieder weg.
+/// Eine tote Taste (`^`) vermerkt nur, erst der zweite Tipp schreibt ein Zeichen.
+fn zu_loeschen(e: &Entscheid, laeuft: bool, tot: bool) -> usize {
+    match e {
+        Entscheid::Zurueckhalten(_) => 0,
+        Entscheid::Schlucken => 1,
+        Entscheid::Ausloesen if laeuft || tot => 1,
+        Entscheid::Ausloesen => 2,
+    }
+}
+
+fn zeichen_zurueck(n: usize) {
+    std::thread::sleep(Duration::from_millis(40));
+    for _ in 0..n {
+        plattform::taste_senden(51); // Rücktaste
+        std::thread::sleep(Duration::from_millis(15));
     }
 }
 
@@ -214,5 +241,14 @@ mod tests {
         let Entscheid::Zurueckhalten(n) = d.tipp(t, false) else { panic!() };
         d.tipp(t + ms(200), false);
         assert!(!d.nachschicken(n));
+    }
+
+    #[test]
+    fn rucktasten_nach_ungeschluckten_tipps() {
+        assert_eq!(zu_loeschen(&Entscheid::Zurueckhalten(1), false, true), 0, "erster Tipp bleibt vorerst");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false, true), 1, "tote Taste: nur ein Zeichen");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false, false), 2, "normale Taste: zwei Zeichen");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, true, false), 1, "Beenden: ein Tipp");
+        assert_eq!(zu_loeschen(&Entscheid::Schlucken, false, false), 1);
     }
 }
