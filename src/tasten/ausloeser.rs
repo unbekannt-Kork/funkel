@@ -143,6 +143,7 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
     let fenster = a.logik.fenster;
     let taste = a.taste;
     drop(a);
+    crate::daten::protokoll(&format!("Taste: {} ({}, Aufnahme {})", match &entscheid { Entscheid::Ausloesen => "ausgelöst", Entscheid::Schlucken => "verschluckt", Entscheid::Zurueckhalten(_) => "erster Tipp" }, if schon_getippt { "Hardware" } else { "Abgriff" }, if laeuft { "läuft" } else { "aus" }));
     if schon_getippt {
         let n = zu_loeschen(&entscheid, plattform::ist_tot(taste));
         if n > 0 {
