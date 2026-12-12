@@ -12,11 +12,11 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::kern::aufnahme::RATE;
-use crate::kern::erkennung::{Abschnitt, Erkenner};
+use crate::kern::erkennung::{sprache_zu_ende, Abschnitt, Erkenner};
 
 const STUECK_S: usize = 20;
 const SUCHFENSTER_S: usize = 8;
-const TAKT: Duration = Duration::from_millis(1000);
+const TAKT: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub struct Vorab {
@@ -25,6 +25,16 @@ pub struct Vorab {
     pub fertig_bis: usize,
     /// Bei „automatisch“: schon während der Aufnahme erkannte Sprache
     pub sprache: Option<String>,
+    /// Der Rest ist schon erkannt, weil die Sprache vor dem Stopp zu Ende war
+    pub vorab_rest: Option<VorabRest>,
+}
+
+/// Erkannter Rest ab `ab` bis `bis` (Abtastwerte, absolut), mit der Sprache, in der erkannt wurde
+pub struct VorabRest {
+    pub ab: usize,
+    pub bis: usize,
+    pub sprache: String,
+    pub abschnitte: Vec<Abschnitt>,
 }
 
 /// Ab so viel Ton wird bei „automatisch“ die Sprache bestimmt (Deutsch oder Englisch);
@@ -103,6 +113,18 @@ impl Mitlauf {
                 let sprache = vorab.sprache.as_deref().unwrap_or(&sprache);
                 let neu = lesen_ab(&pfad, vorab.fertig_bis);
                 if neu.len() < noetig {
+                    // Sprache zu Ende, Finger noch unterwegs: den Rest jetzt schon erkennen
+                    if let Some(ende) = sprache_zu_ende(&neu, RATE as usize) {
+                        let ab = vorab.fertig_bis;
+                        let schon = vorab.vorab_rest.as_ref().is_some_and(|v| v.ab == ab && v.sprache == sprache && v.bis.abs_diff(ab + ende) < RATE as usize / 10);
+                        if !schon && ende >= RATE as usize / 2 {
+                            if let Ok((_, abschnitte)) = erkenner.erkennen(&neu[..ende], sprache, &crate::daten::vorlage(sprache), false) {
+                                let versatz = ab as f32 / RATE as f32;
+                                let abschnitte = abschnitte.into_iter().map(|a| Abschnitt { von: a.von + versatz, bis: a.bis + versatz, text: a.text }).collect();
+                                vorab.vorab_rest = Some(VorabRest { ab, bis: ab + ende, sprache: sprache.to_string(), abschnitte });
+                            }
+                        }
+                    }
                     continue;
                 }
                 let schnitt = leiseste_stelle(&neu, STUECK_S * RATE as usize, noetig);
@@ -165,6 +187,46 @@ mod tests {
         }
         let s = leiseste_stelle(&ton, 10 * r, 18 * r);
         assert!(s >= 12 * r && s <= 12 * r + 3 * r / 10, "Schnitt bei {:.2} s", s as f32 / r as f32);
+    }
+
+    #[test]
+    fn sprache_zu_ende_nur_bei_stille_am_ende() {
+        let r = RATE as usize;
+        let laut: Vec<f32> = (0..3 * r).map(|i| (i as f32 / 7.0).sin() * 0.5).collect();
+        assert_eq!(sprache_zu_ende(&laut, r), None, "es wird noch gesprochen");
+        let mut mit_pause = laut.clone();
+        mit_pause.extend(std::iter::repeat_n(0.0, r));
+        let ende = sprache_zu_ende(&mit_pause, r).expect("Pause erkannt");
+        assert!(ende >= 3 * r && ende <= 3 * r + r * 6 / 10, "Ende bei {ende}");
+    }
+
+    /// Mit echtem Modell: Sprache, dann 1 s Stille; der Rest muss vor dem Stopp erkannt sein.
+    /// `FUNKEL_TESTTON=/tmp/ft/b.wav cargo test --release -- --ignored rest_vorab --nocapture`
+    #[test]
+    #[ignore]
+    fn rest_vorab_ist_beim_stopp_da() {
+        let quelle = std::env::var("FUNKEL_TESTTON").expect("FUNKEL_TESTTON setzen");
+        let mut ton = crate::kern::ablage::wav_lesen(std::path::Path::new(&quelle)).unwrap();
+        let sprech_ende = ton.len();
+        ton.extend(std::iter::repeat_n(0.0, RATE as usize * 3 / 2));
+        let e = Arc::new(Erkenner::neu());
+        e.laden(&crate::kern::modell::pfad()).unwrap();
+        let ziel = std::env::temp_dir().join(format!("funkel-vorab-{}.wav", std::process::id()));
+        let mut datei = crate::kern::ablage::wav_anlegen(&ziel).unwrap();
+        let m = Mitlauf::starten(ziel.clone(), e.clone(), "de".into());
+        for stueck in ton.chunks(RATE as usize / 4) {
+            crate::kern::ablage::wav_anhaengen(&mut datei, stueck).unwrap();
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        let t = std::time::Instant::now();
+        let vorab = m.stoppen();
+        println!("Stopp wartete {:.2} s", t.elapsed().as_secs_f32());
+        let v = vorab.vorab_rest.expect("kein Rest vorab erkannt");
+        let text: String = v.abschnitte.iter().map(|a| a.text.as_str()).collect::<Vec<_>>().join(" ");
+        println!("Sprechen bis {sprech_ende}, vorab bis {}: {text}", v.bis);
+        assert!(v.bis + RATE as usize / 2 >= sprech_ende);
+        assert!(!text.is_empty());
     }
 
     /// Lange Aufnahme simulieren: `FUNKEL_LANG=datei.wav cargo test --release -- --ignored mitlauf --nocapture`

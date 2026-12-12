@@ -26,7 +26,7 @@ pub struct Einstellungen {
 
 impl Default for Einstellungen {
     fn default() -> Self {
-        Self { taste: None, einfuegen: true, sprache: "auto".into(), doppeltipp_ms: 550, aufbewahren_tage: 7, ton: true, anzeige: "beides".into() }
+        Self { taste: None, einfuegen: true, sprache: "auto".into(), doppeltipp_ms: 800, aufbewahren_tage: 7, ton: true, anzeige: "beides".into() }
     }
 }
 

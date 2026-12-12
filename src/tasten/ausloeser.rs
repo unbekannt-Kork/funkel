@@ -136,6 +136,9 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
         return true;
     }
     if code != a.taste || mit_zusatztaste || gehalten {
+        if code == a.taste {
+            crate::daten::protokoll(&format!("Taste: ignoriert (Zusatztaste {mit_zusatztaste}, gehalten {gehalten})"));
+        }
         return false;
     }
     let laeuft = rueck.laeuft.load(Ordering::SeqCst);

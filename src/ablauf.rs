@@ -181,7 +181,7 @@ impl Ablauf {
     }
 
     /// `vorab` ist schon während der Aufnahme erkannt: nur der Rest bleibt.
-    fn erkennen(self: &Arc<Self>, ton: Vec<f32>, vorab: Vorab, pfad: &Path) {
+    fn erkennen(self: &Arc<Self>, ton: Vec<f32>, mut vorab: Vorab, pfad: &Path) {
         let sekunden = ton.len() as f32 / aufnahme::RATE as f32;
         if aufnahme::lautheit(&ton) < STILLE {
             let _ = ablage::text_speichern(pfad, "");
@@ -210,7 +210,14 @@ impl Ablauf {
         };
         // Weniger als 0,3 s Sprache im Rest: nichts mehr zu erkennen, nur das Vorab zählt
         let rest_erkennen = rest_bis.saturating_sub(rest_ab) >= aufnahme::RATE as usize * 3 / 10;
-        let rest = if rest_erkennen {
+        // Schon vor dem Stopp erkannt, weil die Sprache zu Ende war? Dann gibt es nichts mehr zu warten.
+        let fertig_vorab = vorab.vorab_rest.take().filter(|v| {
+            v.ab == rest_ab && v.sprache == sprache && v.bis.abs_diff(rest_bis) <= aufnahme::RATE as usize * 3 / 10
+        });
+        let rest = if let Some(v) = fertig_vorab {
+            protokoll("Rest war schon vor dem Stopp erkannt");
+            Ok(v.abschnitte.into_iter().map(|a| Abschnitt { von: a.von - versatz, bis: a.bis - versatz, text: a.text }).collect())
+        } else if rest_erkennen {
             self.erkenner.erkennen(&ton[rest_ab..rest_bis], &sprache, &daten::vorlage(&sprache), false).map(|(_, r)| r)
         } else {
             Ok(Vec::new())

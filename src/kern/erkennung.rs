@@ -193,6 +193,32 @@ pub fn sprechen_endet(ton: &[f32], rate: usize) -> usize {
     }
 }
 
+/// Wie `sprechen_endet`, aber nur, wenn die Sprache sicher schon zu Ende ist: die letzten 0,4 s
+/// sind still. `None`, solange noch gesprochen wird. Damit lässt sich der Rest schon erkennen,
+/// während der Finger noch zur Taste unterwegs ist.
+pub fn sprache_zu_ende(ton: &[f32], rate: usize) -> Option<usize> {
+    let rahmen = rate / 50;
+    let anzahl = ton.len() / rahmen;
+    if anzahl < 50 {
+        return None;
+    }
+    let leistung: Vec<f32> = (0..anzahl).map(|i| ton[i * rahmen..(i + 1) * rahmen].iter().map(|x| x * x).sum::<f32>() / rahmen as f32).collect();
+    let db: Vec<f32> = (0..anzahl)
+        .map(|i| {
+            let (von, bis) = (i.saturating_sub(7), (i + 8).min(anzahl));
+            let m = leistung[von..bis].iter().sum::<f32>() / (bis - von) as f32;
+            10.0 * m.max(1e-12).log10()
+        })
+        .collect();
+    let mut sortiert = db.clone();
+    sortiert.sort_by(f32::total_cmp);
+    let laut = sortiert[(sortiert.len() * 95 / 100).min(sortiert.len() - 1)];
+    let schwelle = (laut - 20.0).max(-50.0);
+    let letzte = db.iter().rposition(|&d| d > schwelle)?;
+    // Noch laut in den letzten 0,4 s: es wird weitergesprochen
+    (letzte + 20 < anzahl).then(|| ((letzte + 25) * rahmen).min(ton.len()))
+}
+
 /// Streicht Schlussabschnitte, die im Ton nicht zu hören sind: mehr als 20 dB
 /// unter dem Median der übrigen (im Vorgänger gemessen: gesprochen −35 dB,
 /// erfundenes „Tschüss“ −65 dB).
