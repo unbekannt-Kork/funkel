@@ -83,6 +83,10 @@ pub fn abgriff_wach_halten() -> bool {
 }
 
 /// Taub-Erkennung gibt es bisher nur auf dem Mac
+pub fn hid_starten(_: Rueckruf) -> bool {
+    false
+}
+
 pub fn abgriff_taub() -> bool {
     false
 }

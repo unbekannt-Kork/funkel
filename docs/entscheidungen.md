@@ -46,3 +46,23 @@
 | 13.11.2026 | Balken bis 70 % gleichmäßig, danach ohne Knick abflachend Richtung 99 %, nie stehend; am Ende 180–420 ms bis voll; Schätzung wortgetreu 1,1 s statt 0,9 s | Louis: nach Stopp „wartet er kurz, bis er dann durchgeht“ — der Balken hielt bei 97 % an |
 | 09.12.2026 | Funkel ergänzt künstliche Anschläge mit Cmd, Ctrl oder Option als bloßem Merkmal (Absender ist ein Programm, Zusatztaste wurde nicht wirklich gedrückt; Funkel zählt die Wechsel selbst mit, weil der Systemzustand das bloße Merkmal schon als gedrückt führt): verschlucken und als Zusatztaste↓ Taste↓↑ Zusatztaste↑ neu schicken | Louis: Mausbelegung Cmd+V/C/A in Logi Options+ tippt „mal nur v“; nachgemessen schickt Logi nur V mit Cmd-Merkmal, die Tastatur dagegen Cmd↓ V Cmd↑. Funkel hat den Abgriff und die Freigabe schon, ein eigenes Hilfsprogramm bräuchte beides neu |
 | 09.12.2026 | Abschnittstexte aus den Bytes von Whisper: halbes Zeichen am Abschnittsende wandert in den nächsten, Rest wird ersetzt statt abzubrechen; Mitlauf hört nach 2 Fehlern am selben Stück auf; Englisch gilt erst ab dem zweiten Sprachblick (6 s) | 13-Minuten-Diktat vom 09.12.: nach 3 s „Englisch“ (nach 6 und 9 s Deutsch), danach brach das zweite Stück 222-mal an „Invalid UTF-8“ ab, nur 27,6 s vorab, Text englisch und zu kurz. Mit der Aufnahme nachgestellt; nach dem Fix Deutsch, 781 von 804 s vorab |
+| 11.12.2026 | Neubau 1.0 ohne Tauri und WebView: Menüleiste und Anzeige in AppKit, ein Rust-Programm | Funkel ging immer wieder nicht: 684 MB Speicher, drei Programmteile; Louis: „von null neu, ganz schlank“ |
+| 11.12.2026 | Modi, Sprachmodell-Helfer, Sprechertrennung, Einstellungsfenster, Windows entfallen (Stand 0.3.9 liegt in `_archiv/`) | Louis: ganz schlank; Kern bleibt Taste, Aufnahme, Whisper, Einfügen |
+| 11.12.2026 | Taste zusätzlich über IOHID lesen, nur wenn die sichere Eingabe an ist | Claude und Chrome halten sie in jedem Textfeld, der Systemabgriff sieht dann nichts; Start und Stopp gingen nicht |
+| 11.12.2026 | Fest signiert mit Apple-Development-Zertifikat, Kennung `de.theostudio.funkel` (`scripts/bauen.sh`) | ad hoc signierte Fassungen verlieren bei jedem Update die Freigaben (Anforderung war nur der Hash der Datei) |
+| 11.12.2026 | Einstellungen und Aufnahmen bleiben an den alten Orten und im alten Format | Louis' Taste, Sprache und Aufnahmen gehen beim Wechsel nicht verloren |
+
+| 11.12.2026 | Eigenes Fenster in AppKit im CRM-Look (hell, Archivo, Linien, Markenlila #24205f); neues Zeichen: Schallbalken, aus dem höchsten steigt ein Funke, weiß auf Markenlila (`scripts/logo.py`) | Louis: «komplett neue Funkel App … schick im CRM Design», «komplett neues Logo» |
+| 12.12.2026 | Rand und Feld des Vorgängers nativ nachgebaut (Core-Animation-Ebenen, je Bildschirm ein Fenster), Maske als Neun-Teile-Bild aus vier Ecken | Louis: 1.0 sah anders aus als 0.3.x (Rahmen außen, Feld in der Mitte); ohne WebView, Speicher bleibt klein |
+| 12.12.2026 | Während der Aufnahme hält Funkel das System wach (NSActivity UserInitiated) | lange Aufnahmen sollen weiterlaufen, auch wenn der Mac untätig ist |
+| 12.12.2026 | Mikrofon-Freigabe beim Start erfragen und Status ins Protokoll | Nachfrage soll nicht mitten im Diktat kommen; Signatur ist fest, Freigabe bleibt |
+| 12.12.2026 | Neues Zeichen: Anzeigefeld mit rotem Punkt und grünem Haken im Farbrand | trägt Rand und Aufnahme-zu-Text, bleibt bei 16 px lesbar; Entwürfe in `ressourcen/` Skript |
+
+## 12.12.2026, Funkel 1.1.1: Zuverlässigkeit
+- Farbrand etwa 50 Prozent dicker (breit 17, schmal 11 Punkte), grüne Kante 8 Punkte. Grund: Louis wollte ihn dicker, sonst unverändert.
+- Hardware-Pfad (IOHID) springt jetzt immer ein, wenn der Abgriff die Taste nicht binnen 30 ms gesehen hat (gesperrte Eingabe, tauber oder abgeschalteter Abgriff), nicht nur bei gesperrter Eingabe. Grund: Louis hat die gesperrte Eingabe ständig und „er hört nicht“ ist wiederkehrender Fehler.
+- Beim Hardware-Pfad räumen Rücktasten das ungeschluckte Zeichen weg (tote Taste `^`: 1, normale Taste: 2 beim Start, 1 beim Stopp). Grund: sonst stünden `^^` im Text.
+- Klick auf das Menüleisten-Symbol beendet eine laufende Aufnahme (Notausgang).
+- Beim Start werden unfertige Aufnahmen (Absturz, Neustart, Stromausfall, mindestens 2 s) automatisch erkannt und im Verlauf abgelegt, ohne Einfügen und ohne die Zwischenablage zu ändern.
+
+| 12.12.2026 | `audio_ctx` bleibt aus (Versuch am 12.12. verworfen) | 40 echte Aufnahmen, 1067 Wörter: 103 abweichende Wörter (Reserve 200), 43 (500), 33 (800); Zeitgewinn nur bei der kleinen Reserve |

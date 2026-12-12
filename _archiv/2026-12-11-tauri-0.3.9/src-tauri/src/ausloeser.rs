@@ -100,7 +100,14 @@ pub fn starten(taste: u32, fenster_ms: u64, rueckrufe: Rueckrufe) -> bool {
         lernen: false,
     }));
     let _ = RUECKRUFE.set(rueckrufe);
-    plattform::abgriff_starten(taste_gedrueckt)
+    let ok = plattform::abgriff_starten(taste_gedrueckt);
+    hardware_nachholen();
+    ok
+}
+
+/// Hardware-Mitlesen für gesperrte Eingabe; läuft nur einmal, auch bei jedem Aufruf des Wächters sicher.
+pub fn hardware_nachholen() {
+    plattform::hid_starten(taste_hardware);
 }
 
 /// Erneut anhängen, z. B. nachdem die Freigabe erst nach dem Start erteilt wurde.
@@ -123,6 +130,16 @@ pub fn lernen() {
 /// Rückruf aus dem Abgriff des Betriebssystems. Muss schnell sein: das System
 /// wartet mit jedem Anschlag darauf. Rückgabe `true` = Anschlag verschlucken.
 fn taste_gedrueckt(code: u32, mit_zusatztaste: bool, gehalten: bool) -> bool {
+    taste_verarbeiten(code, mit_zusatztaste, gehalten, false)
+}
+
+/// Aus dem Hardware-Mitlesen: die Taste ist schon beim Programm angekommen,
+/// sie wird weder verschluckt noch später nachgeschickt.
+fn taste_hardware(code: u32, mit_zusatztaste: bool, gehalten: bool) -> bool {
+    taste_verarbeiten(code, mit_zusatztaste, gehalten, true)
+}
+
+fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_getippt: bool) -> bool {
     let (Some(abgriff), Some(rueck)) = (ABGRIFF.get(), RUECKRUFE.get()) else { return false };
     // Schnellwahl: nur unmittelbar nach einem Diktat, jede andere Taste beendet sie
     {
@@ -161,6 +178,7 @@ fn taste_gedrueckt(code: u32, mit_zusatztaste: bool, gehalten: bool) -> bool {
             std::thread::spawn(|| (RUECKRUFE.get().unwrap().ausloesen)());
             true
         }
+        Entscheid::Zurueckhalten(_) if schon_getippt => false,
         Entscheid::Zurueckhalten(nummer) => {
             std::thread::spawn(move || {
                 std::thread::sleep(fenster);

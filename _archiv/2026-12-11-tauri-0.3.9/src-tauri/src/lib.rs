@@ -324,6 +324,7 @@ pub fn run() {
                     protokoll("Freigabe erteilt, Tastatur wird gelesen");
                     let _ = waechter.emit("status-geaendert", ());
                 }
+                ausloeser::hardware_nachholen();
                 if plattform::abgriff_taub() && ausloeser::neu_anhaengen() {
                     protokoll("Tastatur kam nicht mehr an, Abgriff neu angehängt");
                 }
