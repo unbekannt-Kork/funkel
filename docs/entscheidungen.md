@@ -64,3 +64,5 @@
 - Beim Hardware-Pfad räumen Rücktasten das ungeschluckte Zeichen weg (tote Taste `^`: 1, normale Taste: 2 beim Start, 1 beim Stopp). Grund: sonst stünden `^^` im Text.
 - Klick auf das Menüleisten-Symbol beendet eine laufende Aufnahme (Notausgang).
 - Beim Start werden unfertige Aufnahmen (Absturz, Neustart, Stromausfall, mindestens 2 s) automatisch erkannt und im Verlauf abgelegt, ohne Einfügen und ohne die Zwischenablage zu ändern.
+
+| 12.12.2026 | `audio_ctx` bleibt aus (Versuch am 12.12. verworfen) | 40 echte Aufnahmen, 1067 Wörter: 103 abweichende Wörter (Reserve 200), 43 (500), 33 (800); Zeitgewinn nur bei der kleinen Reserve |

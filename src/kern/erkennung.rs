@@ -12,21 +12,6 @@ pub struct Abschnitt {
     pub text: String,
 }
 
-/// Whisper rechnet den Encoder sonst immer über 30 s (1500 Positionen), auch für 3 s Ton.
-/// Für kurze Reste reicht ein Fenster von 50 Positionen je Sekunde plus Reserve: der Rest
-/// nach dem Stopp wird dadurch deutlich schneller. `FUNKEL_AUDIOCTX=0` schaltet es für Messungen aus.
-pub fn audio_ctx_fuer(abtastwerte: usize) -> Option<i32> {
-    if std::env::var_os("FUNKEL_AUDIOCTX").is_some_and(|v| v == "0") {
-        return None;
-    }
-    let sekunden = abtastwerte as f32 / 16_000.0;
-    if sekunden >= 24.0 {
-        return None;
-    }
-    let n = (sekunden * 50.0).ceil() as i32 + 200;
-    Some(((n + 7) / 8 * 8).min(1500))
-}
-
 pub struct Erkenner {
     kontext: Mutex<Option<WhisperContext>>,
 }
@@ -96,9 +81,6 @@ impl Erkenner {
         p.set_print_timestamps(false);
         if !vorlage.is_empty() {
             p.set_initial_prompt(vorlage);
-        }
-        if let Some(n) = audio_ctx_fuer(ton.len()) {
-            p.set_audio_ctx(n);
         }
         zustand.full(p, ton).map_err(|e| e.to_string())?;
         let mut text = String::new();
@@ -374,23 +356,6 @@ mod tests {
 
 /// Mit echtem Modell und erfundenem Ton: `FUNKEL_TESTTON=datei.wav cargo test --release -- --ignored`
 /// (WAV, 16 kHz, mono, 16 Bit — z. B. `say -o datei.wav --data-format=LEI16@16000 "…"`).
-#[cfg(test)]
-mod audio_fenster {
-    use super::*;
-
-    #[test]
-    fn kurze_reste_bekommen_ein_kleines_fenster() {
-        assert_eq!(audio_ctx_fuer(16_000 * 3), Some(352)); // 3 s: 150 + 200 = 350, auf 8 aufgerundet
-        assert_eq!(audio_ctx_fuer(16_000 * 23), Some(1352));
-    }
-
-    #[test]
-    fn lange_staende_bleiben_im_vollen_fenster() {
-        assert_eq!(audio_ctx_fuer(16_000 * 24), None);
-        assert_eq!(audio_ctx_fuer(16_000 * 60), None);
-    }
-}
-
 #[cfg(test)]
 mod mit_modell {
     use super::*;
