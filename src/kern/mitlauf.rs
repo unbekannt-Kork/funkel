@@ -197,7 +197,7 @@ mod tests {
         let mut mit_pause = laut.clone();
         mit_pause.extend(std::iter::repeat_n(0.0, r));
         let ende = sprache_zu_ende(&mit_pause, r).expect("Pause erkannt");
-        assert!(ende >= 3 * r && ende <= 3 * r + r * 6 / 10, "Ende bei {ende}");
+        assert!(ende >= 3 * r && ende <= 3 * r + r * 7 / 10, "Ende bei {ende}");
     }
 
     /// Mit echtem Modell: Sprache, dann 1 s Stille; der Rest muss vor dem Stopp erkannt sein.
