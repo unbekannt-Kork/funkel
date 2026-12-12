@@ -73,7 +73,7 @@ pub fn diktate(mtm: MainThreadMarker, w: f64, h: f64) -> Seite {
     let s = Flaeche::neu(mtm, 0.0, 0.0, w, h);
     s.setAutoresizingMask(masken(true, false) | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable);
     let taste = daten::laden().taste.unwrap_or_else(tasten::standard_taste);
-    kopf(mtm, &s, w, "Diktate", &format!("Zweimal {} tippen, sprechen, einmal tippen. Ein Klick auf eine Zeile kopiert den Text.", tasten::tasten_name(taste)));
+    kopf(mtm, &s, w, "Diktate", &format!("Zweimal {} tippen, sprechen, wieder zweimal tippen. Ein Klick auf eine Zeile kopiert den Text.", tasten::tasten_name(taste)));
     let knopf = hauptknopf(mtm, "mic", "Diktat starten", w - RAND_INNEN - 190.0, 36.0, 190.0, 10);
     knopf.setAutoresizingMask(masken(false, true));
     s.addSubview(&knopf);
@@ -207,7 +207,7 @@ pub fn einstellungen(mtm: MainThreadMarker, w: f64, h: f64, ziel: &AnyObject) ->
     let rechts = w - 2.0 * RAND_INNEN;
     let mut y = abschnitt(mtm, &s, w, 118.0, "Diktat");
     let taste = e.taste.unwrap_or_else(tasten::standard_taste);
-    let z = zeile_mit_text(mtm, &s, w, y, "keyboard", "Taste", "Zweimal tippen startet, einmal tippen beendet.");
+    let z = zeile_mit_text(mtm, &s, w, y, "keyboard", "Taste", "Zweimal tippen startet, zweimal tippen beendet.");
     let feld = Flaeche::neu(mtm, rechts - 210.0 - 90.0, 20.0, 150.0, 32.0);
     feld.umrandet(FELD);
     feld.setAutoresizingMask(masken(false, true));

@@ -32,11 +32,11 @@ R-12 Ein Wächter prüft alle 5 Sekunden, ob die Tastaturanbindung lebt, und hä
 
 ## 3. Bedienung
 
-R-13 Zweimal die Taste tippen startet ein Diktat. Ein einzelner Tipp beendet es. Ein Klick auf das Menüleistensymbol beendet eine laufende Aufnahme (Notausgang). Grund: Das ist die ganze Bedienung; sie muss in jedem Textfeld jedes Programms gleich funktionieren.
+R-13 Zweimal die Taste tippen startet ein Diktat. Zweimal tippen beendet es ebenfalls; ein einzelner Tipp löst nie aus (Entscheidung Louis 12.12.2026, sonst schaltet die Funktionstaste das Mikrofon um). Ein Klick auf das Menüleistensymbol beendet eine laufende Aufnahme (Notausgang). Grund: Das ist die ganze Bedienung; sie muss in jedem Textfeld jedes Programms gleich funktionieren.
 
 R-14 Die Standardtaste ist die Taste unter Escape. Funkel liest ihr Zeichen aus dem Tastaturlayout (`^` auf deutschen, `` ` `` auf US-Tastaturen). Eine andere Taste ist wählbar. Grund: Die Bauart, die macOS meldet, war falsch (08.11.2026).
 
-R-15 Ein einzelner Tipp ohne zweiten Tipp wird nach dem Zeitfenster als normaler Tastendruck nachgeschickt. Grund: Die Taste darf Louis beim Schreiben nie wegnehmen.
+R-15 Ein einzelner Tipp ohne zweiten Tipp wird nach dem Zeitfenster als normaler Tastendruck nachgeschickt, außer bei Funktionstasten F1 bis F20: dort wird er verschluckt. Grund: Die Taste darf Louis beim Schreiben nie wegnehmen.
 
 R-16 Nach Start und Stopp ignoriert Funkel Tipps 1600 Millisekunden lang. Grund: Wer zum Beenden aus Gewohnheit zweimal tippt, bekommt sonst ein `^` im Text.
 

@@ -38,13 +38,15 @@ impl Doppeltipp {
         Self { fenster, letzter: None, tot_bis: None, nummer: 0 }
     }
 
-    pub fn tipp(&mut self, jetzt: Instant, laeuft: bool) -> Entscheid {
+    /// Start und Ende sind beide ein Doppeltipp: ein einzelner Tipp löst nie aus, auch während
+    /// der Aufnahme nicht (sonst schaltet bei Funktionstasten das Mikrofon um).
+    pub fn tipp(&mut self, jetzt: Instant, _laeuft: bool) -> Entscheid {
         if self.tot_bis.is_some_and(|t| jetzt < t) {
             return Entscheid::Schlucken;
         }
         self.nummer += 1;
         let zweiter = self.letzter.is_some_and(|l| jetzt.duration_since(l) <= self.fenster);
-        if laeuft || zweiter {
+        if zweiter {
             self.letzter = None;
             self.tot_bis = Some(jetzt + TOTZEIT);
             return Entscheid::Ausloesen;
@@ -142,7 +144,7 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
     let taste = a.taste;
     drop(a);
     if schon_getippt {
-        let n = zu_loeschen(&entscheid, laeuft, plattform::ist_tot(taste));
+        let n = zu_loeschen(&entscheid, plattform::ist_tot(taste));
         if n > 0 {
             std::thread::spawn(move || zeichen_zurueck(n));
         }
@@ -158,7 +160,8 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
             std::thread::spawn(move || {
                 std::thread::sleep(fenster);
                 let faellig = ABGRIFF.get().unwrap().lock().unwrap().logik.nachschicken(nummer);
-                if faellig {
+                // Funktionstasten haben ohne Funkel eine Systemwirkung (Helligkeit, Mikrofon): nie nachschicken
+                if faellig && !ist_funktionstaste(taste) {
                     plattform::taste_senden(taste);
                 }
             });
@@ -170,11 +173,15 @@ fn taste_verarbeiten(code: u32, mit_zusatztaste: bool, gehalten: bool, schon_get
 /// Bei gesperrter Eingabe konnte der Tipp nicht verschluckt werden, das Zeichen steht schon im
 /// Text (oder ist als Akzent vorgemerkt). So viele Rücktasten räumen es wieder weg.
 /// Eine tote Taste (`^`) vermerkt nur, erst der zweite Tipp schreibt ein Zeichen.
-fn zu_loeschen(e: &Entscheid, laeuft: bool, tot: bool) -> usize {
+fn ist_funktionstaste(code: u32) -> bool {
+    matches!(code, 96..=101 | 103 | 105..=107 | 109 | 111 | 113 | 118 | 120 | 122 | 64 | 79 | 80 | 90)
+}
+
+fn zu_loeschen(e: &Entscheid, tot: bool) -> usize {
     match e {
         Entscheid::Zurueckhalten(_) => 0,
         Entscheid::Schlucken => 1,
-        Entscheid::Ausloesen if laeuft || tot => 1,
+        Entscheid::Ausloesen if tot => 1,
         Entscheid::Ausloesen => 2,
     }
 }
@@ -220,9 +227,11 @@ mod tests {
     }
 
     #[test]
-    fn waehrend_der_aufnahme_beendet_ein_tipp() {
+    fn waehrend_der_aufnahme_beendet_erst_der_doppeltipp() {
         let mut d = Doppeltipp::neu(ms(550));
-        assert_eq!(d.tipp(Instant::now(), true), Entscheid::Ausloesen);
+        let t = Instant::now();
+        assert!(matches!(d.tipp(t, true), Entscheid::Zurueckhalten(_)), "ein Tipp allein beendet nicht");
+        assert_eq!(d.tipp(t + ms(200), true), Entscheid::Ausloesen);
     }
 
     #[test]
@@ -230,8 +239,9 @@ mod tests {
         let mut d = Doppeltipp::neu(ms(550));
         let t = Instant::now();
         d.tipp(t, true);
+        assert_eq!(d.tipp(t + ms(200), true), Entscheid::Ausloesen);
         assert_eq!(d.tipp(t + ms(800), true), Entscheid::Schlucken);
-        assert_eq!(d.tipp(t + ms(1700), true), Entscheid::Ausloesen);
+        assert!(matches!(d.tipp(t + ms(1900), true), Entscheid::Zurueckhalten(_)));
     }
 
     #[test]
@@ -245,10 +255,9 @@ mod tests {
 
     #[test]
     fn rucktasten_nach_ungeschluckten_tipps() {
-        assert_eq!(zu_loeschen(&Entscheid::Zurueckhalten(1), false, true), 0, "erster Tipp bleibt vorerst");
-        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false, true), 1, "tote Taste: nur ein Zeichen");
-        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false, false), 2, "normale Taste: zwei Zeichen");
-        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, true, false), 1, "Beenden: ein Tipp");
-        assert_eq!(zu_loeschen(&Entscheid::Schlucken, false, false), 1);
+        assert_eq!(zu_loeschen(&Entscheid::Zurueckhalten(1), true), 0, "erster Tipp bleibt vorerst");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, true), 1, "tote Taste: nur ein Zeichen");
+        assert_eq!(zu_loeschen(&Entscheid::Ausloesen, false), 2, "normale Taste: zwei Zeichen");
+        assert_eq!(zu_loeschen(&Entscheid::Schlucken, false), 1);
     }
 }

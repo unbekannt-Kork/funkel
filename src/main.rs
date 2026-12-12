@@ -1,4 +1,4 @@
-//! Funkel: zweimal tippen, sprechen, einmal tippen, der Text ist da. Offline.
+//! Funkel: zweimal tippen, sprechen, zweimal tippen, der Text ist da. Offline.
 mod ablauf;
 mod anzeige;
 mod bildschirm;
