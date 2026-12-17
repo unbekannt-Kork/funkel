@@ -39,7 +39,7 @@ fn sichtbar(art: &str) -> (bool, bool) {
 
 struct Schirm {
     rahmen: NSRect,
-    _tafel: Retained<NSPanel>,
+    tafel: Retained<NSPanel>,
     rand: Rand,
     feld: Feld,
 }
@@ -94,7 +94,7 @@ fn bauen(mtm: MainThreadMarker, schirm: &NSScreen) -> Schirm {
     tafel.setContentView(Some(&ansicht));
     tafel.setFrame_display(rahmen, true);
     tafel.orderFrontRegardless();
-    Schirm { rahmen, _tafel: tafel, rand, feld }
+    Schirm { rahmen, tafel, rand, feld }
 }
 
 /// Je Bildschirm ein Fenster; bei geänderter Anordnung neu aufbauen.
@@ -104,6 +104,10 @@ fn sicherstellen(mtm: MainThreadMarker, z: &mut Option<Zustand>) {
         zu.schirme.len() == aktuell.len() && zu.schirme.iter().zip(aktuell.iter()).all(|(s, n)| gleich(s.rahmen, n.frame()))
     });
     if !passt {
+        // Das alte Fenster bleibt sonst samt Animation sichtbar, auch wenn wir es nicht mehr halten
+        if let Some(alt) = z.take() {
+            alt.schirme.iter().for_each(|s| s.tafel.close());
+        }
         let schirme = aktuell.iter().map(|s| bauen(mtm, &s)).collect();
         *z = Some(Zustand { schirme, feld_auf: 0, beginn: None });
     }
